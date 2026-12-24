@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StopGuard / Ardi Trading</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui}
+main{width:94%;margin:auto;padding-bottom:60px}
+nav,.row,header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav,footer{padding:18px 0;border-bottom:1px solid var(--line);font:13px monospace;letter-spacing:1px}
+a{color:inherit}nav a{text-decoration:none}
+header{padding:28px 0}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(42px,6vw,88px);letter-spacing:-.065em;line-height:1}
+h2{font-size:20px;letter-spacing:-.02em}p{max-width:76ch}small,label,th,summary,.tag{font:12px/1.5 monospace;letter-spacing:.04em}
+label,th,.tag{text-transform:uppercase}label{display:block;min-width:0}
+section,aside{padding:22px;background:var(--panel);border:1px solid var(--line);min-width:0;margin-bottom:16px}
+input,textarea,select,button{padding:10px;border:1px solid var(--line);background:var(--paper);color:inherit;font:15px system-ui;max-width:100%;min-width:0;border-radius:4px}
+input,select{display:block;width:100%;margin-top:5px}textarea{width:100%;height:175px;font:14px/1.6 monospace;white-space:pre}
+button,summary{cursor:pointer;font-weight:600}button:hover,button.primary{background:var(--accent);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+summary{padding:10px 0}details{margin:12px 0}
+.fields,.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:12px;margin:12px 0}
+.numbers{border-block:1px solid var(--line);padding:18px 0}.numbers b{display:block;font-size:clamp(18px,1.9vw,30px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.scroll{overflow:auto;max-height:460px}table{width:100%;border-collapse:collapse;font:14px/1.6 monospace;text-align:left;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:var(--panel)}
+.split{display:grid;grid-template-columns:minmax(290px,32%) minmax(0,1fr);gap:20px;align-items:start}
+.warn,#error{color:var(--warn);font-weight:600}#error{margin-bottom:10px}.good{color:var(--accent)}
+svg{width:100%;display:block}output{display:block;min-width:0}footer{line-height:1.7}
+@media(max-width:860px){.split{display:block}section,aside{padding:14px}header{padding:18px 0}nav{font-size:11px}}
+body{--ink:#f7ebde;--paper:#191d23;--panel:#222830;--line:#424750;--accent:#ffc274;--warn:#ff9a83}
+h1{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;font-weight:500}
+.lot{display:grid;grid-template-columns:36px repeat(6,1fr) auto;align-items:end;gap:12px;border-top:1px solid var(--line);padding:14px 0}
+.lot b{font:24px monospace;color:var(--accent)}.bar{height:14px;background:#464853;margin:8px 0 22px}.bar i{display:block;background:var(--accent);height:100%}
+@media(max-width:850px){.lot{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></head>
+<body><main><nav><a href="./">← ARDI / DESK</a><span>LOCAL ONLY　 /　 POSITION WORKSHEET</span></nav>
+<header><div><h1>StopGuard</h1><p>When you add to a trade, what happens to your loss limit?</p></div><button id="save">Export report ↓</button></header>
+<div id="error" role="alert"></div><section><div class="fields">
+<label>Direction<select id="side"><option>Long</option><option>Short</option></select></label>
+<label>Shared stop<input type="number" id="stop" value="95"></label>
+<label>Loss budget<input type="number" id="budget" value="750"></label>
+<label>Slip per unit<input type="number" id="slip" value="0"></label>
+<label>Fees per unit<input type="number" id="fee" value="0"></label>
+</div><div id="lots"></div><div class="row"><button id="add">+ Add entry</button><button id="demo">Reset example</button></div></section>
+<output id="out"></output>
+<section><h2>Were you covered between fills?</h2><p>Paste a time-ordered snapshot after each change. Position and accepted stop coverage are absolute units for one instrument and side. Enter ? for unknown coverage. Exclude linked or duplicate exits. The final row marks the end of observation.</p>
+<textarea id="events" aria-label="Coverage history">utc,position,covered
+2026-01-05T10:00:00Z,100,100
+2026-01-05T10:02:00Z,150,100
+2026-01-05T10:12:00Z,150,150
+2026-01-05T10:40:00Z,0,0</textarea><input type="file" data-for="events" aria-label="Coverage CSV"><div id="timeline"></div></section>
+<footer>Starts with a hypothetical example. Inputs stay in this tab. Keep exports private. No live orders or investment advice.</footer></main>
+<script>function splitRow(line, separator = ',') {
+    const result = []
+    let field = '',
+        quoted = false,
+        closed = false
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i]
+        if (quoted) {
+            if (ch !== '"') field += ch
+            else if (line[i + 1] === '"') {
+                field += '"';
+                i++
+            } else {
+                quoted = false;
+                closed = true
+            }
+        } else if (ch === separator) {
+            result.push(field.trim())
+            field = '';
+            closed = false
+            if (result.length >= 200) throw Error('Too many columns.')
+        } else if (ch === '"' && !field && !closed) quoted = true
+        else if (closed || ch === '"') throw Error('Unexpected character in CSV field.')
+        else field += ch
+    }
+    if (quoted) throw Error('Unclosed quote. Multiline fields are unsupported.')
+    return result.concat(field.trim())
+}
+
+
+const $ = id => document.getElementById(id)
+const esc = v => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const fmt = v => v.toLocaleString('en-US', {
+    maximumFractionDigits: 6
+})
+
+function check(ok, msg) {
+    if (!ok) throw Error(msg)
+}
+
+function number(v, min = 0) {
+    check(String(v).trim() !== '' && Number.isFinite(+v) && +v >= min && +v <= 1e12, 'Check numeric fields and allowed ranges.')
+    return +v
+}
+const num = (id, min) => number($(id).value, min)
+const stats = o => '<div class="numbers">' + Object.entries(o).map(([k, v]) => '<div><small>' + esc(k) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div>'
+const table = (head, rows) => '<div class="scroll"><table><thead><tr>' + head.map(k => '<th>' + esc(k) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
+
+function records(text, keys) {
+    check(text.length <= 2000000, 'Limit 2 MB per input.')
+    const lines = text.trim().split(/\r?\n/)
+    const names = splitRow(lines.shift()).map(s => s.toLowerCase())
+    const fields = keys.split(',')
+    check(new Set(names).size === names.length && fields.every(k => names.includes(k)), 'Expected columns ' + keys)
+    check(lines.length > 0 && lines.length <= 20000, 'Use 1–20,000 rows.')
+    return lines.map((line, i) => {
+        const cells = splitRow(line)
+        check(cells.length === names.length && !cells.some(c => !c), 'Check row ' + (i + 2))
+        return fields.map(k => cells[names.indexOf(k)])
+    })
+}
+
+function download(name, content) {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([content], {
+        type: 'text/plain'
+    }));
+    a.download = name;
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+let report = null
+
+function draw() {
+    $('error').textContent = '';
+    $('out').innerHTML = '';
+    report = null
+    try {
+        render()
+    } catch (e) {
+        $('error').textContent = e.message
+    }
+}
+
+function addLot(values) {
+    const el = document.createElement('div')
+    el.className = 'lot'
+    el.innerHTML = '<b></b>' + ['Units', 'Entry', 'Stop rule', 'Own stop', 'Target', 'Covered'].map((label, i) => '<label>' + label + (i === 2 ? '<select><option>Shared</option><option>Own</option></select>' : '<input type="number" step="any">') + '</label>').join('') + '<button aria-label="Remove lot">×</button>'
+    el.querySelectorAll('input,select').forEach((c, i) => c.value = values[i])
+    el.querySelector('button').onclick = () => {
+        if ($('lots').children.length > 1) el.remove();
+        draw()
+    }
+    $('lots').append(el)
+}
+
+function sample() {
+    $('lots').replaceChildren()
+    const long = $('side').value === 'Long'
+    $('stop').value = long ? 95 : 105
+    addLot([100, 100, 'Shared', long ? 95 : 105, long ? 115 : 85, 100])
+    addLot([50, long ? 105 : 95, 'Own', long ? 102 : 98, long ? 115 : 85, 50])
+    draw()
+}
+$('side').onchange = sample
+$('demo').onclick = () => {
+    $('budget').value = 750;
+    $('fee').value = $('slip').value = 0;
+    sample()
+}
+$('add').onclick = () => {
+    addLot([1, 100, 'Shared', $('stop').value, $('side').value === 'Long' ? 115 : 85, 0]);
+    draw()
+}
+
+function evaluateLot(q, entry, stop, target, covered, d, slip, fee) {
+    check(covered <= q, 'Covered quantity exceeds this entry.')
+    check((target - entry) * d > 0 && (target - stop) * d > 0, 'Check target and stop direction.')
+    const loss = (entry - stop) * d + slip + fee
+    const reward = (target - entry) * d - fee
+    return {
+        q,
+        entry,
+        stop,
+        target,
+        covered,
+        loss,
+        reward,
+        risk: q * Math.max(0, loss),
+        ratio: loss > 0 ? reward / loss : null
+    }
+}
+
+function historyRows(text) {
+    let last = -Infinity
+    const rows = records(text, 'utc,position,covered').map(([time, q, c]) => {
+        const stamp = Date.parse(time)
+        check(time.endsWith('Z') && stamp > last, 'Use increasing ISO times ending in Z.')
+        last = stamp
+        return {
+            time,
+            stamp,
+            gap: c === '?' ? null : number(q) - number(c)
+        }
+    })
+    return rows.map((x, i) => [x.time, x.gap === null ? 'Unknown' : x.gap < 0 ? 'Excess ' + (-x.gap) : x.gap > 0 ? x.gap + ' uncovered' : 'Covered', i + 1 === rows.length ? 'End' : fmt((rows[i + 1].stamp - x.stamp) / 60000)])
+}
+
+function render() {
+    $('timeline').replaceChildren()
+    let history
+    try {
+        history = historyRows($('events').value);
+        $('timeline').innerHTML = table(['From UTC', 'Status', 'Minutes'], history)
+    } catch (e) {
+        $('timeline').textContent = e.message
+    }
+    const d = $('side').value === 'Long' ? 1 : -1,
+        shared = num('stop', .00000001),
+        fee = num('fee'),
+        slip = num('slip'),
+        budget = num('budget', .00000001)
+    const lots = [...document.querySelectorAll('.lot')].map((row, i) => {
+        row.querySelector('b').textContent = i + 1
+        const [q, p, mode, s, t, c] = row.querySelectorAll('input,select')
+        s.disabled = mode.value === 'Shared'
+        return evaluateLot(number(q.value, 1e-10), number(p.value, 1e-10), s.disabled ? shared : number(s.value, 1e-10), number(t.value, 1e-10), number(c.value), d, slip, fee)
+    })
+    const sum = fn => lots.reduce((a, x) => a + fn(x), 0)
+    const risk = sum(x => x.risk),
+        missing = sum(x => x.q - x.covered),
+        qty = sum(x => x.q)
+    const same = sum(x => x.q * Math.max(0, (x.entry - shared) * d + fee + slip))
+    const last = lots.at(-1),
+        room = budget - risk + last.risk
+    const rowBars=lots.map((x,i)=>{
+ const sharedRisk=x.q*Math.max(0,(x.entry-shared)*d+fee+slip)
+ const scale=Math.max(risk,same,1e-10)
+ return '<small>ENTRY '+(i+1)+'　/　Selected '+fmt(x.risk)+'　·　Shared '+fmt(sharedRisk)+'</small><div style="background:#343c45;margin:5px 0 12px"><div style="background:#ffc274;height:8px;width:'+100*x.risk/scale+'%"></div><div style="background:#92bde0;height:8px;width:'+100*sharedRisk/scale+'%"></div></div>'
+ }).join('')
+ const details = lots.map((x, i) => [i + 1, fmt(x.entry), fmt(x.stop), fmt(x.loss), fmt(x.risk), fmt(x.reward * x.q), x.ratio === null ? 'Flat or locked' : fmt(x.ratio) + '×', fmt(x.q - x.covered)])
+    $('out').innerHTML = '<div class="split"><section><h2 class="' + (risk > budget || missing ? 'warn' : 'good') + '">' + (missing ? fmt(missing) + ' units lack coverage' : risk > budget ? 'Over budget' : 'Within modeled budget') + '</h2>' + stats({
+        'Planned risk': fmt(risk),
+        'All shared': fmt(same)
+    }) + '<div class="bar"><i style="width:' + Math.min(100, risk / budget * 100) + '%"></i></div><p>Using the shared stop for every entry would change risk by ' + fmt(same - risk) + '. Remaining budget with the selected stops is ' + fmt(budget - risk) + '.</p><p>Last entry fits up to ' + (last.loss > 0 ? Math.max(0, Math.floor(room / last.loss)) + ' whole units' : 'an undefined size at zero downside') + ' under this budget alone.</p></section><section><h2>' + fmt(qty) + ' units · average entry ' + fmt(sum(x => x.entry * x.q) / qty) + '</h2>' + table(['Lot', 'Entry', 'Stop', 'Loss/unit', 'Risk', 'Net reward', 'Reward/risk', 'Uncovered'], details) + '<h2 style="margin-top:24px">Risk by entry</h2>'+rowBars+'<p>A higher purchase price leaves more to lose at the same stop. Risk assumes every planned stop fills, including uncovered units. Actual loss on uncovered units is unknown. Negative loss means a modeled gain and never offsets another lot’s risk.</p><small>Linear instruments only. Fees are round trip. Slip affects stop exits. No gap bound. Changing direction loads a new lot example.</small></section></div>'
+    report = {
+        lots,
+        budget,
+        risk,
+        same,
+        missing,
+        d,
+        fee,
+        slip,
+        history: history || 'invalid'
+    }
+}
+sample()
+
+document.querySelectorAll('input[type=file]').forEach(file => file.onchange = async () => {
+    const f = file.files[0]
+    if (!f) return
+    try {
+        check(f.size <= 2000000, 'File too large');
+        $(file.dataset.for).value = await f.text();
+        draw()
+    } catch (e) {
+        $('error').textContent = e.message
+    }
+})
+$('save').onclick = () => {
+    if (report) download(document.title.split(' ')[0] + '.json', JSON.stringify(report, null, 2))
+}
+document.addEventListener('input', e => {
+    if (e.target.type !== 'file') draw()
+})
+draw()</script></body></html>

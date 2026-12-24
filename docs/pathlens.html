@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PathLens / Ardi Trading</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui}
+main{width:94%;margin:auto;padding-bottom:60px}
+nav,.row,header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav,footer{padding:18px 0;border-bottom:1px solid var(--line);font:13px monospace;letter-spacing:1px}
+a{color:inherit}nav a{text-decoration:none}
+header{padding:28px 0}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(42px,6vw,88px);letter-spacing:-.065em;line-height:1}
+h2{font-size:20px;letter-spacing:-.02em}p{max-width:76ch}small,label,th,summary,.tag{font:12px/1.5 monospace;letter-spacing:.04em}
+label,th,.tag{text-transform:uppercase}label{display:block;min-width:0}
+section,aside{padding:22px;background:var(--panel);border:1px solid var(--line);min-width:0;margin-bottom:16px}
+input,textarea,select,button{padding:10px;border:1px solid var(--line);background:var(--paper);color:inherit;font:15px system-ui;max-width:100%;min-width:0;border-radius:4px}
+input,select{display:block;width:100%;margin-top:5px}textarea{width:100%;height:175px;font:14px/1.6 monospace;white-space:pre}
+button,summary{cursor:pointer;font-weight:600}button:hover,button.primary{background:var(--accent);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+summary{padding:10px 0}details{margin:12px 0}
+.fields,.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:12px;margin:12px 0}
+.numbers{border-block:1px solid var(--line);padding:18px 0}.numbers b{display:block;font-size:clamp(18px,1.9vw,30px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.scroll{overflow:auto;max-height:460px}table{width:100%;border-collapse:collapse;font:14px/1.6 monospace;text-align:left;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:var(--panel)}
+.split{display:grid;grid-template-columns:minmax(290px,32%) minmax(0,1fr);gap:20px;align-items:start}
+.warn,#error{color:var(--warn);font-weight:600}#error{margin-bottom:10px}.good{color:var(--accent)}
+svg{width:100%;display:block}output{display:block;min-width:0}footer{line-height:1.7}
+@media(max-width:860px){.split{display:block}section,aside{padding:14px}header{padding:18px 0}nav{font-size:11px}}
+body{--ink:#e8e5ff;--paper:#101020;--panel:#191a31;--accent:#bdadff;--line:#39385b;--warn:#ff9b89}
+h1{font-family:Georgia,serif;font-style:italic;font-weight:400}section{border-radius:12px}
+.split{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr)}.matrix{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;align-items:center;text-align:center;font:13px monospace}
+.matrix button{padding:10px 2px;border:0;font:bold 14px monospace}.matrix .both{background:repeating-linear-gradient(135deg,#6d518d,#6d518d 6px,#634985 6px,#634985 12px)}
+.matrix .win{background:#13544f}.matrix .loss{background:#7d3945}.matrix button:hover{outline:2px solid white;color:white}
+@media(max-width:860px){.split{display:block}}</style></head>
+<body><main><nav><a href="./">← ARDI / DESK</a><span>LOCAL ONLY　 /　 INTRABAR REVIEW</span></nav>
+<header><div><h1>PathLens</h1><p>One candle, two possible trades. Find the moments your backtest cannot settle.</p></div><button id="save">Export report ↓</button></header>
+<div id="error" role="alert"></div><section class="row"><div class="fields" style="flex:1">
+<label>Side<select id="side"><option>Long</option><option>Short</option></select></label>
+<label>Stop distance<input id="stop" type="number" value="3"></label>
+<label>Target distance<input id="target" type="number" value="5"></label>
+<label>Units<input id="units" type="number" value="20"></label>
+<label>Cost per unit<input id="cost" type="number" value="0"></label></div>
+<button id="coarse">5 min example</button><button id="fine" class="primary">1 min example</button></section>
+<output id="out"></output>
+<section><h2>Replay your own bars</h2><p>Paste consecutive candles starting at the trade’s entry bar. Entry is the first open. Use ISO UTC timestamps ending in Z. Example buttons replace the input with synthetic data. Replace the full series with finer bars covering the same period to check ambiguous exits.</p>
+<textarea id="bars" aria-label="OHLC data"></textarea><input type="file" data-for="bars" aria-label="Candle CSV"></section>
+<footer>Starts with a hypothetical example. Inputs stay in this tab. Keep exports private. No live orders or investment advice.</footer></main>
+<script>function splitRow(line, separator = ',') {
+    const result = []
+    let field = '',
+        quoted = false,
+        closed = false
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i]
+        if (quoted) {
+            if (ch !== '"') field += ch
+            else if (line[i + 1] === '"') {
+                field += '"';
+                i++
+            } else {
+                quoted = false;
+                closed = true
+            }
+        } else if (ch === separator) {
+            result.push(field.trim())
+            field = '';
+            closed = false
+            if (result.length >= 200) throw Error('Too many columns.')
+        } else if (ch === '"' && !field && !closed) quoted = true
+        else if (closed || ch === '"') throw Error('Unexpected character in CSV field.')
+        else field += ch
+    }
+    if (quoted) throw Error('Unclosed quote. Multiline fields are unsupported.')
+    return result.concat(field.trim())
+}
+
+
+const $ = id => document.getElementById(id)
+const esc = v => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const fmt = v => v.toLocaleString('en-US', {
+    maximumFractionDigits: 6
+})
+
+function check(ok, msg) {
+    if (!ok) throw Error(msg)
+}
+
+function number(v, min = 0) {
+    check(String(v).trim() !== '' && Number.isFinite(+v) && +v >= min && +v <= 1e12, 'Check numeric fields and allowed ranges.')
+    return +v
+}
+const num = (id, min) => number($(id).value, min)
+const stats = o => '<div class="numbers">' + Object.entries(o).map(([k, v]) => '<div><small>' + esc(k) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div>'
+const table = (head, rows) => '<div class="scroll"><table><thead><tr>' + head.map(k => '<th>' + esc(k) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
+
+function records(text, keys) {
+    check(text.length <= 2000000, 'Limit 2 MB per input.')
+    const lines = text.trim().split(/\r?\n/)
+    const names = splitRow(lines.shift()).map(s => s.toLowerCase())
+    const fields = keys.split(',')
+    check(new Set(names).size === names.length && fields.every(k => names.includes(k)), 'Expected columns ' + keys)
+    check(lines.length > 0 && lines.length <= 20000, 'Use 1–20,000 rows.')
+    return lines.map((line, i) => {
+        const cells = splitRow(line)
+        check(cells.length === names.length && !cells.some(c => !c), 'Check row ' + (i + 2))
+        return fields.map(k => cells[names.indexOf(k)])
+    })
+}
+
+function download(name, content) {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([content], {
+        type: 'text/plain'
+    }));
+    a.download = name;
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+let report = null
+
+function draw() {
+    $('error').textContent = '';
+    $('out').innerHTML = '';
+    report = null
+    try {
+        render()
+    } catch (e) {
+        $('error').textContent = e.message
+    }
+}
+
+const head = 'utc,open,high,low,close\n'
+const sample = head + '2026-01-06T09:00:00Z,100,102,99,101\n2026-01-06T09:05:00Z,101,107,96,104'
+const finer = head + [
+    [100, 101, 99, 100],
+    [100, 102, 100, 101],
+    [101, 102, 100, 102],
+    [102, 102, 100, 101],
+    [101, 102, 100, 101],
+    [101, 104, 100, 103],
+    [103, 106, 102, 105],
+    [105, 107, 101, 102],
+    [102, 103, 96, 100],
+    [100, 105, 99, 104]
+].map((b, i) => '2026-01-06T09:0' + i + ':00Z,' + b.join(',')).join('\n')
+$('bars').value = sample
+$('fine').onclick = () => {
+    $('bars').value = finer;
+    draw()
+}
+$('coarse').onclick = () => {
+    $('bars').value = sample;
+    draw()
+}
+
+function candles(text) {
+    let last = -Infinity,
+        step = 0
+    return records(text, 'utc,open,high,low,close').map(([time, ...values], i) => {
+        const stamp = Date.parse(time)
+        check(time.endsWith('Z') && stamp > last, 'Use strictly increasing UTC timestamps.')
+        if (i === 1) step = stamp - last
+        if (i > 1) check(stamp - last === step, 'Uneven candle spacing. Inspect gaps before replay.')
+        last = stamp
+        const [o, h, l, c] = values.map(v => number(v, 1e-12))
+        check(h >= Math.max(o, c) && l <= Math.min(o, c), 'Invalid range in row ' + (i + 2))
+        return {
+            time,
+            o,
+            h,
+            l,
+            c
+        }
+    })
+}
+
+function replay(bars, d, s, t, q, cost) {
+    const entry = bars[0].o,
+        stop = entry - d * s,
+        target = entry + d * t
+    const result = (kind, i, a, b = a) => ({
+        kind,
+        i,
+        stop,
+        target,
+        low: ((a - entry) * d - cost) * q,
+        high: ((b - entry) * d - cost) * q
+    })
+    for (const [i, x] of bars.entries()) {
+        if ((x.o - stop) * d <= 0) return result('Stop at open', i, x.o)
+        if ((x.o - target) * d >= 0) return result('Target at open', i, target)
+        const hit = d === 1 ? x.l <= stop : x.h >= stop,
+            win = d === 1 ? x.h >= target : x.l <= target
+        if (hit && win) return result('Unknown order', i, stop, target)
+        if (hit) return result('Stop', i, stop)
+        if (win) return result('Target', i, target)
+    }
+    return result('Still open', bars.length - 1, bars.at(-1).c)
+}
+
+function plot(bars, r) {
+    const part = bars.slice(Math.max(0, r.i - 49), Math.min(bars.length, r.i + 6))
+    const hi = Math.max(r.target, r.stop, ...part.map(b => b.h)),
+        lo = Math.min(r.target, r.stop, ...part.map(b => b.l))
+    const y = v => 22 + 264 * (hi - v) / (hi - lo)
+    const w = 660 / part.length
+    return '<svg viewBox="0 0 800 314" role="img" aria-label="Candles with entry, target and stop">' + part.map((b, i) => {
+        const x = 12 + w * (i + .5),
+            color = b.c > b.o ? '#6fdbbc' : '#ff9b89'
+        return (b === bars[r.i] ? '<rect x="' + (x - w * .48) + '" y="4" width="' + w * .96 + '" height="300" fill="#373455"/>' : '') + '<path d="M' + x + ' ' + y(b.h) + ' V' + y(b.l) + '" stroke="' + color + '" stroke-width="2"/><path d="M' + x + ' ' + y(b.o) + ' V' + (y(b.c) + (b.c === b.o ? 1 : 0)) + '" stroke="' + color + '" stroke-width="' + Math.min(w * .6, 48) + '"/>'
+    }).join('') + [
+        [r.target, 'Target', '#6fdbbc'],
+        [bars[0].o, 'Entry', '#c6baff'],
+        [r.stop, 'Stop', '#ff9b89']
+    ].map(([v, name, c]) => '<path stroke="' + c + '" stroke-dasharray="5 4" d="M0 ' + y(v) + 'H675"/><text fill="' + c + '" x="680" y="' + (y(v) + 5) + '" font-size="15">' + name + ' ' + fmt(v) + '</text>').join('') + '</svg>'
+}
+
+function alternatives(bar,d,r){
+ if(r.kind!=='Unknown order')return ''
+ const path=(highFirst,amount,color)=>{
+ const v=[bar.o,highFirst?bar.h:bar.l,highFirst?bar.l:bar.h,bar.c]
+ const pts=v.map((n,i)=>(10+i*90)+','+(12+(bar.h-n)*76/(bar.h-bar.l)))
+ return '<div><small>'+(highFirst?'HIGH FIRST':'LOW FIRST')+'　'+fmt(amount)+'</small><svg viewBox="0 0 290 100"><polyline points="'+pts.join(' ')+'" stroke="'+color+'" fill="none" stroke-width="2"/>'+pts.map(p=>'<circle cx="'+p.split(',')[0]+'" cy="'+p.split(',')[1]+'" r="4" fill="'+color+'"/>').join('')+'</svg></div>'
+ }
+ return '<div class="numbers">'+path(d===1,r.high,'#6fdbbc')+path(d!==1,r.low,'#ff9b89')+'</div><small>Two possible price paths for the highlighted bar. Both have the same open, high, low and close. These sketches illustrate the ambiguity.</small>'
+}
+function render() {
+    const b = candles($('bars').value),
+        s = num('stop', 1e-9),
+        t = num('target', 1e-9),
+        q = num('units', 1e-9),
+        d = $('side').selectedIndex ? -1 : 1,
+        c = num('cost')
+    const r = replay(b, d, s, t, q, c)
+    check(Math.min(r.stop, r.target) > 0, 'Use distances that keep both prices positive.')
+    const tests = [],
+        levels = [.5, .75, 1, 1.25, 1.5]
+    let html = '<span>S / T</span>' + levels.map(x => '<span>' + fmt(x * t) + '</span>').join('')
+    for (const a of levels) {
+        html += '<span>' + fmt(a * s) + '</span>'
+        for (const v of levels) {
+            const z = replay(b, d, a * s, v * t, q, c)
+            const k = z.kind === 'Unknown order' ? 'both' : z.kind.startsWith('Stop') ? 'loss' : z.kind.startsWith('Target') ? 'win' : 'open'
+            if (Math.min(z.stop, z.target) <= 0) {
+                html += '<span>—</span>';
+                continue
+            }
+            html += '<button data-s="' + a * s + '" data-t="' + v * t + '" class="' + k + '" title="' + z.kind + '">' + ({
+                both: '?',
+                loss: 'S',
+                win: 'T',
+                open: '…'
+            })[k] + '</button>'
+            tests.push(z)
+        }
+    }
+    $('out').innerHTML = '<div class="split"><section><div class="row"><h2>' + r.kind + '</h2><small>' + esc(b[r.i].time) + '</small></div>' + plot(b, r) + alternatives(b[r.i],d,r) + stats({
+        'Lower outcome': fmt(r.low),
+        'Upper outcome': fmt(r.high),
+        'Uncertainty': fmt(r.high - r.low)
+    }) + '<p>' + (r.kind === 'Unknown order' ? 'The same bar reached both levels. The candle cannot tell us which exit came first. Inspect smaller bars before trusting either result.' : r.kind === 'Still open' ? 'Neither level was reached. The values mark the position at the final close.' : 'The first exit can be identified under the stated assumptions.') + '</p></section><section><h2>Which settings depend on guesswork?</h2><p>' + tests.filter(x => x.kind === 'Unknown order').length + ' of ' + tests.length + ' combinations are ambiguous. Select a cell to inspect it.</p><div class="matrix">' + html + '</div><p>Rows are stop distances. Columns are target distances. S = stop, T = target, ? = both, … = open.</p><small>Chart shows up to 49 prior and five following bars. The highlighted candle determines the result. Stops fill at the trigger or a worse gap open. Target fills at limit. No queues, partial fills or intrabar jumps. Quote units, after round-trip cost.</small></section></div>'
+    $('out').querySelectorAll('button').forEach(btn => btn.onclick = () => {
+        $('stop').value = btn.dataset.s;
+        $('target').value = btn.dataset.t;
+        draw()
+    })
+    report = {
+        entry: b[0],
+        side: d,
+        q,
+        cost: c,
+        exit: b[r.i],
+        result: r,
+        tests
+    }
+}
+
+document.querySelectorAll('input[type=file]').forEach(file => file.onchange = async () => {
+    const f = file.files[0]
+    if (!f) return
+    try {
+        check(f.size <= 2000000, 'File too large');
+        $(file.dataset.for).value = await f.text();
+        draw()
+    } catch (e) {
+        $('error').textContent = e.message
+    }
+})
+$('save').onclick = () => {
+    if (report) download(document.title.split(' ')[0] + '.json', JSON.stringify(report, null, 2))
+}
+document.addEventListener('input', e => {
+    if (e.target.type !== 'file') draw()
+})
+draw()</script></body></html>

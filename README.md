@@ -11,14 +11,26 @@ Static directory of six independent labs. Open docs/index.html. Verify all proje
 
 AI-assisted development. All simulations are hypothetical and use original synthetic fixtures. No investment advice. No external libraries, fonts, analytics or bundled third-party assets. Python is a separate runtime under the PSF License. No license is granted for original code.
 
-## FillCheck
+## FillCheck Pro · exact ID mode
 
 [Launch the reconciliation tool](https://ardi-trading.github.io/quant-portfolio/fillcheck.html). Download docs/fillcheck.html to use it offline. The single file includes the interface, parser and comparison functions. Run node --test fillcheck.test.cjs for the dependency-free tests.
 
 If an exchange reports two partial fills, an order-level comparison could conceal one missing receipt. Compare one execution per row with a unique shared fill ID. Load the synthetic example, or clear it and choose two files. Extra columns are ignored. The page documents column names and aliases. Duplicate IDs are quarantined for manual review. Numbers are compared as normalized decimal strings to preserve precision. No server, storage or analytics. Download only the discrepancies and handle that report as private data.
 
-Files must use matching units and a common fee currency. No order aggregation, fuzzy matching or currency conversion. One account and venue per comparison. Verify both inputs before correcting any record.
+Files must use matching units and a common fee currency. Exact mode performs no aggregation or currency conversion. One account and venue per comparison. Verify both inputs before correcting any record.
 
 ### Adapting two exports
 
 Edit either text box or load UTF-8 files. Choose a delimiter per input. Use the six drop-downs on each side to match your own headers. Editing rows preserves the assignments. Changing a header or separator rebuilds them. Select Skip fee on both sides to exclude fees. Compare reads the current text. The input files are never modified.
+
+## Trading desk
+
+Each tool is a standalone HTML file with browser-side calculations, CSV input and local export. Save the HTML to run offline. Use anonymized records, especially when sharing reports. No server-side storage, external dependencies, account connections or telemetry. All examples are synthetic. These are educational review tools, with no guarantees on execution.
+
+- [StopGuard](https://ardi-trading.github.io/quant-portfolio/stopguard.html) compares a shared stop with individual stops for scaled entries. Planned downside sums each positive unit loss times size. Gains do not offset losses. The separate historical worksheet takes accepted coverage snapshots, not raw broker messages. Unknown coverage remains unknown. The last row ends the period. Enter the same unit convention throughout.
+- [BalanceBridge](https://ardi-trading.github.io/quant-portfolio/balancebridge.html) reconciles settled statements per account and asset. Use signed amounts and reference IDs. It computes with 12 decimal fixed-point precision, quarantines repeated references in the same account and asset, and checks internal transfers for matching opposite amounts across two accounts. Include both account statements and use the same cutoff. It cannot infer missing prices or distinguish two offsetting errors from a balanced ledger.
+- [PathLens](https://ardi-trading.github.io/quant-portfolio/pathlens.html) tests one trade from the first candle open. Compare 25 stop and target distance pairs. Ambiguous bars show both extremes. Compare the two example resolutions or paste regular UTC bars for your own period. Bars need to be aligned before import. The tighter sample may still contain ambiguity.
+- [FillCheck Pro](https://ardi-trading.github.io/quant-portfolio/fillcheck.html) retains exact ID mode. Reconstruction searches venue subsets per journal row within the selected UTC time window. It requires matching symbol, side and exact total quantity. Price tolerance applies to the quantity-weighted average in basis points. Fee mismatches, overlapping candidates and unused fills require review. IDs must be unique within each file but can differ across files. The search stops above 2,000 records per side, 14 eligible fills per row or 250,000 search nodes. It does not choose a global assignment. Up to 12 decimal places in reconstruction.
+
+Run both test suites using Node.js 24 with `node --test desk.test.cjs fillcheck.test.cjs`. Twelve checks passed locally covering sizing, short positions, event duration, duplicates, transfer pairs, competing fills, decimal precision, CSV mapping, gap stops and candle ambiguity.
+

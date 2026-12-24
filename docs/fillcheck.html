@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FillCheck · Reconcile two execution exports</title>
+<title>FillCheck Pro · Reconcile two execution exports</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f4ec;color:#172f37;font:16px/1.5 system-ui}
 main{width:94%;margin:auto;padding:26px 0}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -23,13 +23,18 @@ textarea{height:180px}
 </style></head>
 <body><main>
 <header><a href="./">← Portfolio</a><small>LOCAL FILES ONLY　/　NO SIGN-IN</small></header>
-<h1>FillCheck</h1>
+<h1>FillCheck <i style="color:#967443;font-size:.58em">Pro</i></h1>
 <p>Did every execution reach your journal exactly once? Compare two CSV exports by fill ID. Find missing receipts, duplicate rows and differences in side, quantity, price or fee.</p>
 <details><summary>File format and privacy</summary>
-<p>Use a single account and venue per comparison. Each execution needs its own unique ID shared by both files. Do not use an order ID for partial fills. Use the same symbol names, units and fee currency. A difference needs investigation. Neither file is assumed to be correct.</p>
+<p>Use a single account and venue per comparison. In exact mode each execution needs its own unique ID shared by both files. Do not use an order ID for partial fills. Use the same symbol names, units and fee currency. A difference needs investigation. Neither file is assumed to be correct.</p>
 <p>UTF-8 comma, semicolon or tab-separated text, one row per execution. Map your own headings to fill_id, symbol, side (buy or sell), qty and price. Fee is optional on both files together. Plain decimal numbers only. Recognized aliases include trade_id, execution_id, instrument, quantity, size and commission. Additional columns are ignored. Limit 2 MB per file. No multiline fields.</p>
 <p>Files are read in this tab. No uploads, accounts, analytics or browser storage. Remove personal details before comparing. The downloaded report contains IDs and discrepancies. Save this single HTML file to run it offline. Use Clear to remove the current inputs.</p>
 </details>
+<section style="background:#183c37;color:#fff"><div class="actions"><label>Mode <select id="mode"><option>Exact IDs</option><option>Reconstruct partial fills</option></select></label>
+<label>± seconds<input type="number" id="seconds" min="0" value="60"></label>
+<label>Price tolerance (bp)<input type="number" id="tol" min="0" step=".01" value="1"></label>
+<button id="groupDemo">Try a split execution</button></div>
+<p>Reconstruction looks for groups with the same side, symbol and total quantity near each journal time. It compares the quantity-weighted average price. IDs can differ. Map UTC on both sides using timestamps ending in Z. Each file still needs unique row IDs. Candidates are suggestions for manual review. No rows are changed.</p></section>
 <p><b>Paste or edit either box.</b> Match the column names below each file, then press Compare records. Changes stay in this tab and never overwrite the originals.</p><div class="split">
 <article><label>01　Venue export<input id="fileA" type="file" accept=".csv,text/csv"></label><textarea id="A" aria-label="Venue CSV" spellcheck="false" autocomplete="off"></textarea><label>Separator<select id="sepA"><option value=",">Comma</option><option value=";">Semicolon</option><option value="tab">Tab</option></select></label><div id="mapA" class="mapping"></div></article>
 <article><label>02　Your journal<input id="fileB" type="file" accept=".csv,text/csv"></label><textarea id="B" aria-label="Journal CSV" spellcheck="false" autocomplete="off"></textarea><label>Separator<select id="sepB"><option value=",">Comma</option><option value=";">Semicolon</option><option value="tab">Tab</option></select></label><div id="mapB" class="mapping"></div></article>
@@ -100,14 +105,14 @@ function parse(text, mapping=null, separator=',') {
         try {
             const cells = splitRow(line, separator)
             if (cells.length !== headers.length) throw Error('Wrong number of fields.')
-            const [id, symbol, side, q, p, fee] = columns.map(name => cells[headers.indexOf(name)])
+            const [id, symbol, side, q, p, fee, utc] = [...columns,'utc'].map(name => cells[headers.indexOf(name)])
             if (!id || !symbol || !/^(buy|sell)$/i.test(side)) throw Error('Check fill ID, symbol and side.')
             const qty = decimal(q),
                 price = decimal(p)
             if ([qty, price].some(v => v === '0' || v.startsWith('-'))) throw Error('Quantity and price must be positive.')
             if (!records.has(id)) records.set(id, [])
             records.get(id).push({
-                symbol,
+                utc,symbol,
                 side: side.toLowerCase(),
                 qty,
                 price,
@@ -145,6 +150,65 @@ function reconcile(a, b) {
         matched
     }
 }
+
+function reconstruct(a,b,seconds,tolerance){
+ if(a.fee!==b.fee)throw Error('Match fee settings first.')
+ if(!Number.isFinite(seconds)||seconds<0||seconds>86400||!Number.isFinite(tolerance)||tolerance<0||tolerance>10000)throw Error('Check time and price limits.')
+ function fixed(s){
+ if(!/^-?\d{1,20}(\.\d{1,12})?$/.test(s))throw Error('Use up to 12 decimal places in reconstruction.')
+ const [i,f='']=s.replace('-','').split('.')
+ return BigInt(i+f.padEnd(12,'0'))*(s[0]==='-'?-1n:1n)
+ }
+ function unpack(x){
+ if(x.records.size>2000)throw Error('Use at most 2,000 records per side.')
+ return [...x.records].map(([id,list])=>{
+ if(list.length!==1)throw Error('Repeated ID '+id+'. Resolve duplicates before grouping.')
+ const r=list[0],time=Date.parse(r.utc)
+ if(!r.utc?.endsWith('Z')||!Number.isFinite(time))throw Error('Map UTC timestamps ending in Z on both sides.')
+ return {...r,id,time,q:fixed(r.qty),p:fixed(r.price),f:fixed(r.fee||'0')}
+ })
+ }
+ const venue=unpack(a),journal=unpack(b),claims=new Map(),groups=[],rows=[]
+ let nodes=0
+ for(const j of journal){
+ const pool=venue.filter(v=>v.symbol===j.symbol&&v.side===j.side&&Math.abs(v.time-j.time)<=seconds*1000&&v.q<=j.q)
+ if(pool.length>14)throw Error('Over 14 candidate fills. Narrow the time window.')
+ const options=[]
+ function visit(start,picks,q,value,fee){
+ if(++nodes>250000)throw Error('Search limit reached. Narrow the window or use smaller batches.')
+ if(q===j.q){
+ const diff=value-j.p*j.q
+ if((diff<0n?-diff:diff)*100000000n<=j.p*j.q*BigInt(Math.round(tolerance*10000))){
+ options.push({picks,feeOK:fee===j.f,vwap:Number(value)/Number(q)/1e12})
+ for(const v of picks){
+ if(!claims.has(v.id))claims.set(v.id,new Set())
+ claims.get(v.id).add(j.id)
+ }
+ }
+ return
+ }
+ for(let i=start;i<pool.length;i++){
+ const v=pool[i]
+ if(q+v.q<=j.q)visit(i+1,picks.concat(v),q+v.q,value+v.q*v.p,fee+v.f)
+ }
+ }
+ visit(0,[],0n,0n,0n)
+ groups.push({j,options})
+ }
+ let matched=0
+ for(const {j,options} of groups){
+ if(!options.length)rows.push([j.id,'No group','—',j.qty+' @ '+j.price])
+ for(const o of options){
+ const conflict=o.picks.some(v=>claims.get(v.id).size>1)
+ const status=[options.length>1?'Ambiguous':'',conflict?'Shared fill':'',!o.feeOK?'Fee mismatch':''].filter(Boolean).join(' / ')
+ if(!status)matched++
+ rows.push([j.id,status||'Candidate only',o.picks.map(v=>v.id).join(' + ')+' @ '+Number(o.vwap.toPrecision(12)),j.qty+' @ '+j.price])
+ }
+ }
+ for(const v of venue)if(!claims.has(v.id))rows.push([v.id,'Unused fill',v.qty+' @ '+v.price,'—'])
+ return {rows,matched}
+}
+
 let report = [],
     version = 0,
     example = false
@@ -172,9 +236,9 @@ function refresh(side) {
     try {
         const names=splitRow(first,separator(side))
         const keys=names.map(normalize)
-        columns.forEach((key,i)=>{
+        ;[...columns,'utc'].forEach((key,i)=>{
             const label=document.createElement('label')
-            label.textContent=['Fill ID','Symbol','Side','Quantity','Price','Fee (optional)'][i]
+            label.textContent=['Fill ID','Symbol','Side','Quantity','Price','Fee (optional)','UTC (grouping)'][i]
             const menu=document.createElement('select')
             menu.id=side+'-'+key
             menu.add(new Option(i===5?'Skip fee':'Select column',''))
@@ -192,9 +256,9 @@ function mapped(side){
     const mapping=[]
     const title=side==='A'?'Venue':'Journal'
     try {
-        for(const key of columns){
+        for(const key of [...columns,'utc']){
             const choice=el(side+'-'+key)?.value
-            if(!choice && key==='fee')continue
+            if(!choice && (key==='fee'||key==='utc'))continue
             if(!choice)throw Error('Select a column for '+key)
             if(mapping[choice])throw Error('One column cannot represent two fields.')
             mapping[choice]=key
@@ -206,13 +270,15 @@ function mapped(side){
 function compare() {
     reset()
     try {
+        const grouping=el('mode').selectedIndex===1
+        if(grouping&&(!el('seconds').value||!el('tol').value))throw Error('Enter a time and price tolerance.')
         const {
             rows,
             matched
-        } = reconcile(mapped('A'),mapped('B'))
-        el('status').textContent = matched + ' matching IDs · ' + rows.length + ' exceptions' + (rows.length > 250 ? ' · showing first 250' : '')
+        } = grouping?reconstruct(mapped('A'),mapped('B'),+el('seconds').value,+el('tol').value):reconcile(mapped('A'),mapped('B'))
+        el('status').textContent = grouping?matched+' unambiguous candidates · '+rows.length+' review rows (first 250 shown)':matched + ' matching IDs · ' + rows.length + ' exceptions' + (rows.length > 250 ? ' · showing first 250' : '')
         report = [
-            ['Fill ID', 'Check', 'Venue', 'Journal'], ...rows
+            [grouping?'Record':'Fill ID', 'Check', 'Venue', 'Journal'], ...rows
         ]
         const table = document.createElement('table')
         for (const [i, row] of report.slice(0, 251).entries()) {
@@ -274,6 +340,7 @@ for (const side of ['A', 'B']) {
 el('compare').onclick = compare
 el('clear').onclick = clearInputs
 el('example').onclick = () => {
+    el('mode').selectedIndex=0;el('mode').onchange()
     clearInputs()
     example = true;
     const common = columns.join(',') + '\nF1,SIM,buy,20,100,1\n'
@@ -291,6 +358,17 @@ el('save').onclick = () => {
     link.download = 'fillcheck-exceptions.csv';
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+for(const key of ['mode','seconds','tol'])el(key).oninput=reset
+el('mode').onchange=()=>{reset();el('save').textContent=el('mode').selectedIndex?'Save review CSV':'Save exceptions CSV'}
+el('groupDemo').onclick=()=>{
+ clearInputs();example=true;el('mode').selectedIndex=1;el('mode').onchange()
+ el('seconds').value=60;el('tol').value=1
+ const head='fill_id,symbol,side,qty,price,fee,utc\n'
+ el('A').value=head+'A,SIM,buy,20,100,1,2026-01-01T12:00:00Z\nB,SIM,buy,30,101,1,2026-01-01T12:00:05Z\nC,SIM,buy,50,102,1,2026-01-01T12:00:10Z'
+ el('B').value=head+'J1,SIM,buy,100,101.3,3,2026-01-01T12:00:12Z'
+ compare()
 }
 el('example').click()
 </script></body></html>

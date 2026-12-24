@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BalanceBridge / Ardi Trading</title><style>
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui}
+main{width:94%;margin:auto;padding-bottom:60px}
+nav,.row,header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav,footer{padding:18px 0;border-bottom:1px solid var(--line);font:13px monospace;letter-spacing:1px}
+a{color:inherit}nav a{text-decoration:none}
+header{padding:28px 0}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(42px,6vw,88px);letter-spacing:-.065em;line-height:1}
+h2{font-size:20px;letter-spacing:-.02em}p{max-width:76ch}small,label,th,summary,.tag{font:12px/1.5 monospace;letter-spacing:.04em}
+label,th,.tag{text-transform:uppercase}label{display:block;min-width:0}
+section,aside{padding:22px;background:var(--panel);border:1px solid var(--line);min-width:0;margin-bottom:16px}
+input,textarea,select,button{padding:10px;border:1px solid var(--line);background:var(--paper);color:inherit;font:15px system-ui;max-width:100%;min-width:0;border-radius:4px}
+input,select{display:block;width:100%;margin-top:5px}textarea{width:100%;height:175px;font:14px/1.6 monospace;white-space:pre}
+button,summary{cursor:pointer;font-weight:600}button:hover,button.primary{background:var(--accent);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+summary{padding:10px 0}details{margin:12px 0}
+.fields,.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:12px;margin:12px 0}
+.numbers{border-block:1px solid var(--line);padding:18px 0}.numbers b{display:block;font-size:clamp(18px,1.9vw,30px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.scroll{overflow:auto;max-height:460px}table{width:100%;border-collapse:collapse;font:14px/1.6 monospace;text-align:left;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:var(--panel)}
+.split{display:grid;grid-template-columns:minmax(290px,32%) minmax(0,1fr);gap:20px;align-items:start}
+.warn,#error{color:var(--warn);font-weight:600}#error{margin-bottom:10px}.good{color:var(--accent)}
+svg{width:100%;display:block}output{display:block;min-width:0}footer{line-height:1.7}
+@media(max-width:860px){.split{display:block}section,aside{padding:14px}header{padding:18px 0}nav{font-size:11px}}
+body{--ink:#143e34;--paper:#f4f1e5;--panel:#fffcf4;--line:#d2cdbb;--accent:#126854;--warn:#a3341a;font-family:Georgia,serif}
+h1{font-family:Georgia;font-weight:400}nav{border-bottom:4px double}
+section,aside{border:0;border-top:2px solid var(--ink)}
+#ledger{height:260px}.entry{display:grid;grid-template-columns:1fr 2fr 1fr;gap:12px;align-items:center;border-bottom:1px dotted var(--line);padding:6px 0}
+.entry i{height:10px;background:var(--accent)}.entry b{text-align:right;font:15px monospace;overflow-wrap:anywhere}
+</style></head>
+<body><main><nav><a href="./">← ARDI / DESK</a><span>LOCAL ONLY　 /　 BOOKS / RECONCILIATION</span></nav>
+<header><div><h1>BalanceBridge</h1><p>Trace the difference between your trading result and the money in your account.</p></div><button id="save">Export report ↓</button></header>
+<div id="error" role="alert"></div><div class="split"><aside><h2>01　Statements</h2><small>One period. One row per account and asset.</small>
+<textarea id="book" aria-label="Statement">account,asset,opening,closing
+Spot,USD,5000,5437
+Margin,USD,500,860
+Spot,BTC,0.1,0.104</textarea><input type="file" data-for="book" aria-label="Statement CSV">
+<h2>02　Movements</h2><small>Signed amounts. Transfers need the same reference at both ends. Other references must be unique per account and asset.</small>
+<textarea id="ledger" aria-label="Movements">ref,account,asset,type,amount
+P1,Spot,USD,pnl,850
+F1,Spot,USD,fees,-13
+T1,Spot,USD,transfer,-400
+T1,Margin,USD,transfer,400
+D1,Margin,USD,funding,-35
+C1,Spot,BTC,deposit,0.004</textarea>
+<input type="file" data-for="ledger" aria-label="Ledger CSV"><button id="undo">Restore example</button></aside>
+<output id="out"></output></div>
+<footer>Starts with a hypothetical example. Inputs stay in this tab. Keep exports private. No live orders or investment advice.</footer></main>
+<script>function splitRow(line, separator = ',') {
+    const result = []
+    let field = '',
+        quoted = false,
+        closed = false
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i]
+        if (quoted) {
+            if (ch !== '"') field += ch
+            else if (line[i + 1] === '"') {
+                field += '"';
+                i++
+            } else {
+                quoted = false;
+                closed = true
+            }
+        } else if (ch === separator) {
+            result.push(field.trim())
+            field = '';
+            closed = false
+            if (result.length >= 200) throw Error('Too many columns.')
+        } else if (ch === '"' && !field && !closed) quoted = true
+        else if (closed || ch === '"') throw Error('Unexpected character in CSV field.')
+        else field += ch
+    }
+    if (quoted) throw Error('Unclosed quote. Multiline fields are unsupported.')
+    return result.concat(field.trim())
+}
+
+
+const $ = id => document.getElementById(id)
+const esc = v => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const fmt = v => v.toLocaleString('en-US', {
+    maximumFractionDigits: 6
+})
+
+function check(ok, msg) {
+    if (!ok) throw Error(msg)
+}
+
+function number(v, min = 0) {
+    check(String(v).trim() !== '' && Number.isFinite(+v) && +v >= min && +v <= 1e12, 'Check numeric fields and allowed ranges.')
+    return +v
+}
+const num = (id, min) => number($(id).value, min)
+const stats = o => '<div class="numbers">' + Object.entries(o).map(([k, v]) => '<div><small>' + esc(k) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div>'
+const table = (head, rows) => '<div class="scroll"><table><thead><tr>' + head.map(k => '<th>' + esc(k) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
+
+function records(text, keys) {
+    check(text.length <= 2000000, 'Limit 2 MB per input.')
+    const lines = text.trim().split(/\r?\n/)
+    const names = splitRow(lines.shift()).map(s => s.toLowerCase())
+    const fields = keys.split(',')
+    check(new Set(names).size === names.length && fields.every(k => names.includes(k)), 'Expected columns ' + keys)
+    check(lines.length > 0 && lines.length <= 20000, 'Use 1–20,000 rows.')
+    return lines.map((line, i) => {
+        const cells = splitRow(line)
+        check(cells.length === names.length && !cells.some(c => !c), 'Check row ' + (i + 2))
+        return fields.map(k => cells[names.indexOf(k)])
+    })
+}
+
+function download(name, content) {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([content], {
+        type: 'text/plain'
+    }));
+    a.download = name;
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+let report = null
+
+function draw() {
+    $('error').textContent = '';
+    $('out').innerHTML = '';
+    report = null
+    try {
+        render()
+    } catch (e) {
+        $('error').textContent = e.message
+    }
+}
+
+const SCALE = 10n ** 12n
+
+function amount(s) {
+    check(/^-?\d{1,20}(\.\d{1,12})?$/.test(s), 'Use plain amounts with up to 12 decimal places.')
+    const [a, b = ''] = s.replace('-', '').split('.')
+    return (BigInt(a) * SCALE + BigInt(b.padEnd(12, '0'))) * (s.startsWith('-') ? -1n : 1n)
+}
+
+function money(n) {
+    const v = n < 0n ? -n : n
+    return (n < 0n ? '-' : '') + (v / SCALE) + ('.' + String(v % SCALE).padStart(12, '0')).replace(/0+$/, '').replace(/\.$/, '')
+}
+
+function bridge(book, text) {
+    const groups = new Map(),
+        transfers = new Map(),
+        seen = new Map(),
+        issues = []
+    for (const [account, asset, a, b] of records(book, 'account,asset,opening,closing')) {
+        const key = JSON.stringify([account, asset])
+        check(!groups.has(key), 'Duplicate statement row.')
+        groups.set(key, {
+            account,
+            asset,
+            start: amount(a),
+            end: amount(b),
+            sum: amount(a),
+            items: [],
+            types: new Map()
+        })
+    }
+    const rows = records(text, 'ref,account,asset,type,amount')
+    for (const [ref, ac, asset, type, value] of rows) {
+        const k = JSON.stringify([ac, asset, ref])
+        seen.set(k, (seen.get(k) || 0) + 1)
+    }
+    for (const [ref, ac, asset, type, value] of rows) {
+        const x = groups.get(JSON.stringify([ac, asset]))
+        check(x, 'Missing opening balance for ' + ac + ' / ' + asset)
+        const n = amount(value)
+        if (seen.get(JSON.stringify([ac, asset, ref])) > 1) {
+            issues.push([ref, ac, asset, 'Duplicate reference • excluded', value]);
+            continue
+        }
+        if (type === 'transfer') {
+            const key = JSON.stringify([asset, ref])
+            if (!transfers.has(key)) transfers.set(key, [])
+            transfers.get(key).push([ac, n, ref, asset])
+        }
+        x.sum += n;
+        x.items.push([ref, type, value, money(x.sum)])
+        x.types.set(type, (x.types.get(type) || 0n) + n)
+    }
+    for (const legs of transfers.values()) {
+        if (legs.length !== 2 || legs[0][1] === 0n || legs[0][1] + legs[1][1] !== 0n)
+            for (const [ac, n, ref, asset] of legs) issues.push([ref, ac, asset, 'Check transfer pair', money(n)])
+    }
+    return {
+        issues,
+        accounts: [...groups.values()].map(x => ({
+            account: x.account,
+            asset: x.asset,
+            opening: money(x.start),
+            expected: money(x.sum),
+            closing: money(x.end),
+            gap: money(x.end - x.sum),
+            types: [...x.types].map(([k, v]) => [k, money(v)]),
+            items: x.items
+        }))
+    }
+}
+
+function render() {
+    const x = bridge($('book').value, $('ledger').value)
+    const gaps = x.accounts.filter(a => a.gap !== '0')
+    $('out').innerHTML = '<section><h2>' + gaps.length + ' balances differ · ' + x.issues.length + ' rows to inspect</h2>' + table(['Account', 'Asset', 'Opening', 'Expected', 'Statement', 'Unexplained'], x.accounts.map(a => [a.account, a.asset, a.opening, a.expected, a.closing, a.gap])) + (x.issues.length ? table(['Ref', 'Account', 'Asset', 'Review', 'Amount'], x.issues) : '') + '<p>The unexplained amount is the closing statement minus the reconstructed balance. A negative amount means less money than the entries explain.</p></section>' + x.accounts.map(a => {
+        const scale = a.types.reduce((m, [k, v]) => Math.max(m, Math.abs(+v)), 1e-12)
+        return '<section><h2>' + esc(a.account) + ' / ' + esc(a.asset) + '　<span class="' + (a.gap === '0' ? 'good' : 'warn') + '">' + (a.gap === '0' ? 'Balanced' : 'Difference ' + a.gap) + '</span></h2>' + a.types.map(([k, v]) => '<div class="entry"><span>' + esc(k) + '</span><i style="width:' + Math.abs(+v) / scale * 100 + '%;background:var(' + (+v < 0 ? '--warn' : '--accent') + ')"></i><b>' + v + '</b></div>').join('') + '<details><summary>Inspect ' + a.items.length + ' included movements</summary>' + table(['Reference', 'Type', 'Change', 'Running balance'], a.items) + '</details></section>'
+    }).join('') + '<p>Only the exact type transfer triggers pairing. Unpaired transfers remain in the totals. Use settled balances, consistent units and a common cutoff. No conversion or inferred prices. An exact balance can still hide offsetting mistakes.</p>'
+    report = x
+}
+$('undo').onclick = () => {
+    for (const id of ['book', 'ledger']) $(id).value = $(id).defaultValue;
+    draw()
+}
+
+document.querySelectorAll('input[type=file]').forEach(file => file.onchange = async () => {
+    const f = file.files[0]
+    if (!f) return
+    try {
+        check(f.size <= 2000000, 'File too large');
+        $(file.dataset.for).value = await f.text();
+        draw()
+    } catch (e) {
+        $('error').textContent = e.message
+    }
+})
+$('save').onclick = () => {
+    if (report) download(document.title.split(' ')[0] + '.json', JSON.stringify(report, null, 2))
+}
+document.addEventListener('input', e => {
+    if (e.target.type !== 'file') draw()
+})
+draw()</script></body></html>
