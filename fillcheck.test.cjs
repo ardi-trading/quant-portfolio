@@ -20,3 +20,10 @@ test('reject invalid fields',()=>{
  assert.throws(()=>parse(csv+row.replace('BUY','invalid')))
  assert.throws(()=>parse(csv+row.replace(',1,',',0,')))
 })
+
+test('custom header order, semicolons and quoted delimiters',()=>{
+ const fields=['qty','symbol','fill_id','price','side']
+ const parsed=parse('Units;Asset;Ref;Rate;Action\n1;"A;B";001;100;BUY',fields,';')
+ assert.equal(parsed.records.get('001')[0].symbol,'A;B')
+ assert.throws(()=>parse('x;y\n1;2',['qty','qty'],';'))
+})

@@ -5,7 +5,7 @@
 <title>FillCheck · Reconcile two execution exports</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f4ec;color:#172f37;font:16px/1.5 system-ui}
-main{max-width:1120px;width:93%;margin:auto;padding:26px 0}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+main{width:94%;margin:auto;padding:26px 0}header,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 a{color:#16555d}h1{font:700 clamp(48px,7vw,90px)/1 Georgia;letter-spacing:-.06em;margin:32px 0 5px}
 p{max-width:78ch}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:22px 0}
 article,section{background:white;border:1px solid #cbd5ce;border-radius:12px;padding:18px;min-width:0}
@@ -15,6 +15,11 @@ button{padding:12px 16px;cursor:pointer;font:600 15px system-ui;border:1px solid
 section{margin:20px 0}#status{font-size:20px;margin:0 0 12px}#results{overflow:auto;max-height:430px}table{border-collapse:collapse;width:100%;text-align:left;font:14px/1.5 monospace}th,td{border-top:1px solid #ddd;padding:10px;white-space:pre}td:nth-child(2){color:#963c14}
 summary{cursor:pointer;font-weight:700}small{color:#486160}
 @media(max-width:700px){.split{grid-template-columns:1fr}article,section{padding:10px}}
+
+.mapping{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:8px 0}
+select{font:14px system-ui;background:white;border:1px solid #9aafa8;border-radius:6px;width:100%;padding:8px;color:#154f48}
+.mapping label{font-size:13px;min-width:0}
+textarea{height:180px}
 </style></head>
 <body><main>
 <header><a href="./">← Portfolio</a><small>LOCAL FILES ONLY　/　NO SIGN-IN</small></header>
@@ -22,12 +27,12 @@ summary{cursor:pointer;font-weight:700}small{color:#486160}
 <p>Did every execution reach your journal exactly once? Compare two CSV exports by fill ID. Find missing receipts, duplicate rows and differences in side, quantity, price or fee.</p>
 <details><summary>File format and privacy</summary>
 <p>Use a single account and venue per comparison. Each execution needs its own unique ID shared by both files. Do not use an order ID for partial fills. Use the same symbol names, units and fee currency. A difference needs investigation. Neither file is assumed to be correct.</p>
-<p>UTF-8 comma-separated text, one row per execution. Required columns are fill_id, symbol, side (buy or sell), qty and price. Fee is optional on both files together. Plain decimal numbers only. Header aliases include trade_id, execution_id, instrument, quantity, size and commission. Additional columns are ignored. Limit 2 MB per file. No multiline fields.</p>
+<p>UTF-8 comma, semicolon or tab-separated text, one row per execution. Map your own headings to fill_id, symbol, side (buy or sell), qty and price. Fee is optional on both files together. Plain decimal numbers only. Recognized aliases include trade_id, execution_id, instrument, quantity, size and commission. Additional columns are ignored. Limit 2 MB per file. No multiline fields.</p>
 <p>Files are read in this tab. No uploads, accounts, analytics or browser storage. Remove personal details before comparing. The downloaded report contains IDs and discrepancies. Save this single HTML file to run it offline. Use Clear to remove the current inputs.</p>
 </details>
-<div class="split">
-<article><label>01　Venue export<input id="fileA" type="file" accept=".csv,text/csv"></label><textarea id="A" aria-label="Venue CSV" spellcheck="false" autocomplete="off"></textarea></article>
-<article><label>02　Your journal<input id="fileB" type="file" accept=".csv,text/csv"></label><textarea id="B" aria-label="Journal CSV" spellcheck="false" autocomplete="off"></textarea></article>
+<p><b>Paste or edit either box.</b> Match the column names below each file, then press Compare records. Changes stay in this tab and never overwrite the originals.</p><div class="split">
+<article><label>01　Venue export<input id="fileA" type="file" accept=".csv,text/csv"></label><textarea id="A" aria-label="Venue CSV" spellcheck="false" autocomplete="off"></textarea><label>Separator<select id="sepA"><option value=",">Comma</option><option value=";">Semicolon</option><option value="tab">Tab</option></select></label><div id="mapA" class="mapping"></div></article>
+<article><label>02　Your journal<input id="fileB" type="file" accept=".csv,text/csv"></label><textarea id="B" aria-label="Journal CSV" spellcheck="false" autocomplete="off"></textarea><label>Separator<select id="sepB"><option value=",">Comma</option><option value=";">Semicolon</option><option value="tab">Tab</option></select></label><div id="mapB" class="mapping"></div></article>
 </div>
 <div class="actions"><button id="compare">Compare records</button><button id="example">Load synthetic example</button><button id="clear">Clear</button><button id="save" disabled>Save exceptions CSV</button></div>
 <section><h2 id="status" role="status"></h2><div id="results"></div></section>
@@ -46,17 +51,30 @@ const aliases = {
     commission: 'fee'
 }
 
-function splitRow(line) {
-    const cells = []
-    let rest = line + ','
-    while (rest) {
-        const m = /^(?:"((?:[^"]|"")*)"|([^",]*)),/.exec(rest)
-        if (!m) throw Error('Invalid CSV quoting. Check for a multiline field.')
-        cells.push((m[1] ?? m[2]).replaceAll('""', '"').trim())
-        if (cells.length > 200) throw Error('Too many columns.')
-        rest = rest.slice(m[0].length)
+function splitRow(line, separator=',') {
+    const result = []
+    let field = '', quoted = false, closed = false
+    for (let i=0; i<line.length; i++) {
+        const ch=line[i]
+        if (quoted) {
+            if (ch!=='"') field+=ch
+            else if (line[i+1]==='"') {field+='"';i++}
+            else {quoted=false;closed=true}
+        } else if (ch===separator) {
+            result.push(field.trim())
+            field='';closed=false
+            if (result.length>=200) throw Error('Too many columns.')
+        } else if (ch==='"' && !field && !closed) quoted=true
+        else if (closed || ch==='"') throw Error('Unexpected character in CSV field.')
+        else field+=ch
     }
-    return cells
+    if (quoted) throw Error('Unclosed quote. Multiline fields are unsupported.')
+    return result.concat(field.trim())
+}
+
+function normalize(h) {
+    const key=h.toLowerCase().replace(/[ -]+/g,'_')
+    return Object.hasOwn(aliases,key)?aliases[key]:key
 }
 
 function decimal(text) {
@@ -67,21 +85,20 @@ function decimal(text) {
     return text.startsWith('-') && value !== '0' ? '-' + value : value
 }
 
-function parse(text) {
+function parse(text, mapping=null, separator=',') {
     if (text.length > 2000000) throw Error('File too large.')
     const lines = text.trim().split(/\r?\n/)
-    const headers = splitRow(lines.shift()).map(h => {
-        const key = h.toLowerCase().replace(/[ -]+/g, '_')
-        return Object.hasOwn(aliases, key) ? aliases[key] : key
-    })
-    if (new Set(headers).size !== headers.length) throw Error('Ambiguous column names.')
+    const original=splitRow(lines.shift(), separator)
+    const headers=mapping ? original.map((_,i)=>mapping[i]||'') : original.map(normalize)
+    const used=headers.filter(Boolean)
+    if(new Set(used).size!==used.length)throw Error('Ambiguous column names.')
     for (const name of columns.slice(0, 5))
         if (!headers.includes(name)) throw Error('Missing column ' + name)
     const records = new Map()
     for (const [index, line] of lines.entries()) {
         if (!line.trim()) continue
         try {
-            const cells = splitRow(line)
+            const cells = splitRow(line, separator)
             if (cells.length !== headers.length) throw Error('Wrong number of fields.')
             const [id, symbol, side, q, p, fee] = columns.map(name => cells[headers.indexOf(name)])
             if (!id || !symbol || !/^(buy|sell)$/i.test(side)) throw Error('Check fill ID, symbol and side.')
@@ -139,13 +156,60 @@ function reset() {
     el('status').textContent = 'Ready to compare'
 }
 
+function separator(side) {
+    const value=el('sep'+side).value
+    return value==='tab'?'\t':value
+}
+
+function refresh(side) {
+    const box=el('map'+side)
+    const first=el(side).value.trim().split(/\r?\n/,1)[0]
+    const signature=JSON.stringify([first,separator(side)])
+    if(box.dataset.key===signature)return
+    box.dataset.key=signature
+    box.replaceChildren()
+    if(!first)return
+    try {
+        const names=splitRow(first,separator(side))
+        const keys=names.map(normalize)
+        columns.forEach((key,i)=>{
+            const label=document.createElement('label')
+            label.textContent=['Fill ID','Symbol','Side','Quantity','Price','Fee (optional)'][i]
+            const menu=document.createElement('select')
+            menu.id=side+'-'+key
+            menu.add(new Option(i===5?'Skip fee':'Select column',''))
+            names.forEach((name,index)=>menu.add(new Option((index+1)+' · '+name,index)))
+            if(keys.filter(k=>k===key).length===1) menu.value=String(keys.indexOf(key))
+            menu.onchange=reset
+            label.append(menu)
+            box.append(label)
+        })
+    } catch(e) { box.textContent=e.message }
+}
+
+function mapped(side){
+    refresh(side)
+    const mapping=[]
+    const title=side==='A'?'Venue':'Journal'
+    try {
+        for(const key of columns){
+            const choice=el(side+'-'+key)?.value
+            if(!choice && key==='fee')continue
+            if(!choice)throw Error('Select a column for '+key)
+            if(mapping[choice])throw Error('One column cannot represent two fields.')
+            mapping[choice]=key
+        }
+        return parse(el(side).value,mapping,separator(side))
+    }catch(e){throw Error(title+' · '+e.message)}
+}
+
 function compare() {
     reset()
     try {
         const {
             rows,
             matched
-        } = reconcile(parse(el('A').value), parse(el('B').value))
+        } = reconcile(mapped('A'),mapped('B'))
         el('status').textContent = matched + ' matching IDs · ' + rows.length + ' exceptions' + (rows.length > 250 ? ' · showing first 250' : '')
         report = [
             ['Fill ID', 'Check', 'Venue', 'Journal'], ...rows
@@ -171,13 +235,16 @@ function clearInputs() {
     version++;
     reset()
     for (const id of ['fileA', 'fileB', 'A', 'B']) el(id).value = ''
+    for(const side of ['A','B']){el('sep'+side).value=',';refresh(side)}
 }
 for (const side of ['A', 'B']) {
     let generation = 0
+    el('sep'+side).onchange=()=>{reset();refresh(side)}
     el(side).oninput = () => {
         example = false;
         generation++;
         reset();
+        refresh(side)
         el('file' + side).value = ''
     }
     el('file' + side).onchange = async e => {
@@ -188,6 +255,7 @@ for (const side of ['A', 'B']) {
             start = version
         reset();
         el(side).value = ''
+        refresh(side)
         try {
             if (file.size > 2000000) throw Error('File exceeds 2 MB.')
             const text = new TextDecoder('utf-8', {
@@ -196,6 +264,7 @@ for (const side of ['A', 'B']) {
             if (revision === generation && start === version) {
                 reset();
                 el(side).value = text
+                refresh(side)
             }
         } catch (error) {
             el('status').textContent = error.message
