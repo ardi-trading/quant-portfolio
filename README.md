@@ -9,7 +9,7 @@ Ardi Trading • Research & engineering. Six interactive experiments in research
 Static directory of six independent labs. Open docs/index.html. Verify all project and source links after deployment.
 ## Provenance
 
-AI-assisted development. All simulations are hypothetical and use original synthetic fixtures. No investment advice. No external libraries, fonts, analytics or bundled third-party assets. Python is a separate runtime under the PSF License. No license is granted for original code.
+AI-assisted development. All simulations are hypothetical and use original synthetic fixtures. No investment advice. No analytics. See the historical study data licenses below. Python is a separate runtime under the PSF License. No license is granted for original code.
 
 ## FillCheck Pro · exact ID mode
 
@@ -36,7 +36,18 @@ Run both test suites using Node.js 24 with `node --test desk.test.cjs fillcheck.
 
 ## The Credit Clock · cross-asset research
 
-[Open the interactive study](https://ardi-trading.github.io/quant-portfolio/credit-clock.html). The market view loads the official [TradingView Advanced Chart](https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/) online. Coinbase BTC/USD and ETH/USD or SPY and ONEQ fund prices share a time axis with FRED BAMLH0A0HYM2 in its own pane. The funds track the S&P 500 and Nasdaq Composite respectively. Fees, distributions and tracking differences affect comparisons. TradingView controls history, quote delays and availability. This page includes third-party code and has no file inputs.
+[Open the interactive study](https://ardi-trading.github.io/quant-portfolio/credit-clock.html). The native study compares the dates of commercial paper reversals with Bitcoin and Ether extremes. Ardi proposed the high-yield timing question. Research implementation and writing were AI-assisted. The original bond comparison is a qualitative observation. The native extension changes the credit instrument and sample, so it cannot establish the predictive power of the original series.
+
+**Reproduce the noncommercial study.** Open docs/credit-clock.html or run `node --test *.cjs` from this folder with Node 22+. The browser reads a frozen sample with no external requests. The optional builder uses Python 3.11+ standard library only. Place the source files below in a separate folder and run `python build_snapshot.py INPUT_FOLDER`. Upstream revisions may change results.
+
+* Board of Governors of the Federal Reserve System via FRED, [30-day A2/P2](https://fred.stlouisfed.org/series/RIFSPPNA2P2D30NB) and [30-day AA](https://fred.stlouisfed.org/series/DCPN30) nonfinancial commercial paper. Use each series ID as the CSV filename with .csv extension. Subtract AA from A2/P2 and multiply by 100 for basis points.
+* © Coin Metrics, Inc. [Community data](https://github.com/coinmetrics/data/tree/master/csv) btc.csv and eth.csv saved as cmbtc.csv and cmeth.csv. [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Use for noncommercial purposes only. PriceUSD rounded to cents. Filter all four sources to shared weekdays in 2017–2025. No endorsement implied. This license applies to the Coin Metrics material only.
+
+The default sample has 1,914 dates. Compare 3 near lows in 13 Bitcoin alerts with 297 in 1,766 eligible dates. A circular shift moves all alerts together across eligible observations, preserving their circular spacing. Count ties as successes and exclude the original alignment. This diagnostic does not control for regime changes, seasonality or multiple testing. It is not a formal significance test. All controls are exploratory. Even the historical observations may have been revised. Detection only sees credit through confirmation. Scoring uses later prices and picks the center in a tie for the extreme, otherwise the earliest tied observation. Coverage requires a strict unique price extreme with a full eligible neighborhood.
+
+### [Original market comparison](https://ardi-trading.github.io/quant-portfolio/credit-market.html)
+
+The market view loads the official [TradingView Advanced Chart](https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/) online. Coinbase BTC/USD and ETH/USD or SPY and ONEQ fund prices share a time axis with FRED BAMLH0A0HYM2 in its own pane. The funds track the S&P 500 and Nasdaq Composite respectively. Fees, distributions and tracking differences affect comparisons. TradingView controls history, quote delays and availability. This page includes third-party code and has no file inputs.
 
 ### Separate [offline lab](https://ardi-trading.github.io/quant-portfolio/credit-lab.html)
 
@@ -46,7 +57,7 @@ The research question is whether reversals in unusually wide or narrow credit sp
 
 Two generated examples show shared and independent shocks. For local analysis supply a pair of ISO date and value CSVs. Use percentage points for spreads, positive closes for market data and just one series per file. Each CSV needs a header. Changing the price series also changes the intersection of available weekdays. Use smaller samples when exploring long histories on low-powered devices.
 
-The public demo distributes no historical market series. See [FRED series notes](https://fred.stlouisfed.org/series/BAMLH0A0HYM2) for source restrictions. No results are investment advice. The delay is a sensitivity parameter, not verified real-time publication data.
+The offline lab contains no historical market series. See [FRED series notes](https://fred.stlouisfed.org/series/BAMLH0A0HYM2) for source restrictions. No results are investment advice. The delay is a sensitivity parameter, not verified real-time publication data.
 
 ### Market and timeframe selection
 

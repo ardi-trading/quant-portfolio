@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://s3.tradingview.com; frame-src https://*.tradingview-widget.com https://www.tradingview.com; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>The Credit Clock · Ardi Research</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f3eb;color:#202622;font:17px/1.5 Georgia,serif}
+main{width:94%;margin:0 auto 60px}
+nav,header,.tools,.key,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+nav,button,.key,footer{font:600 13px/1.4 'Courier New',monospace}
+nav{padding:16px 0;border-bottom:4px double;text-transform:uppercase;letter-spacing:.06em}
+a{color:#155e68;text-underline-offset:4px}
+nav a{text-decoration:none}
+header{padding:18px 0}
+h1,h2,p{margin:0;font-weight:400}
+h1{font-size:clamp(44px,4.8vw,98px);letter-spacing:-.064em;line-height:1}
+em{color:#953819}
+header p{max-width:48ch;font-style:italic}
+.tools{border-block:1px solid #a29f96;padding:10px 0}
+.tools div{display:flex;flex-wrap:wrap;gap:3px}
+button{color:inherit;background:transparent;border:1px solid transparent;padding:8px 12px;cursor:pointer}
+button:hover{border-color:currentColor}
+button[aria-pressed=true]{color:white;background:#1c3835}
+#period button[aria-pressed=true]{background:#923822}
+.key{padding:10px 0;font-weight:400}
+#units{color:#155e68;font-weight:bold}
+#chart{height:clamp(520px,70vh,1100px);background:white;border:1px solid #bab7ab;position:relative}
+.tradingview-widget-container{background:white;position:relative;height:100%;width:100%}
+.tradingview-widget-copyright{text-align:center;font:13px/30px sans-serif}
+#loading{position:absolute;inset:40% 5% auto;text-align:center}
+.expanded{position:fixed;inset:0;z-index:1;background:#f6f3eb;padding:8px;display:flex;flex-direction:column}
+.expanded #chart{flex:1;min-height:0}
+body:has(.expanded){overflow:hidden}
+article{display:grid;grid-template-columns:repeat(3,1fr);gap:4vw;margin:24px 0 36px}
+h2{font-size:26px;line-height:1.14;margin-bottom:10px}
+footer{border-top:1px solid;padding-top:16px}
+@media(max-width:850px){
+ article{grid-template-columns:1fr;gap:24px}header p{display:none}
+ button{padding:8px 6px;font-size:12px}nav,.key{font-size:11px}
+ .tools{gap:6px}.key{gap:3px}#chart{height:66svh;min-height:430px}
+}
+</style></head>
+<body><main>
+<nav><a href="credit-clock.html">← Return to study</a><a href="credit-lab.html">Offline lab ↗</a></nav>
+<header><h1>The Credit <em>Clock</em></h1><p>When lenders start asking for less risk premium, has the market already turned?</p></header>
+<section id="desk" aria-label="Market and credit comparison">
+<div class="tools">
+<div id="market" role="group" aria-label="Market">
+<button data-id="BTC">BTC</button><button data-id="ETH">ETH</button>
+<button data-id="SPY">S&amp;P 500 · SPY</button><button data-id="ONEQ">Nasdaq · ONEQ</button>
+</div>
+<div id="period" role="group" aria-label="Timeframe">
+<button data-id="D">Daily</button><button data-id="W">Weekly</button><button data-id="M">Monthly</button>
+</div>
+<div><button id="reset">↺ Reset zoom</button><button id="expand">⤢ Expand</button></div>
+</div>
+<div class="key"><span id="units" aria-live="polite"></span><span>Scroll or pinch to zoom · Drag to pan · Hover or hold to inspect</span></div>
+<div id="chart"><noscript>Enable JavaScript to load the TradingView comparison.</noscript></div>
+</section>
+<article>
+<div><h2>Read the two scales</h2><p>Each candle shows a dollar price. The blue line shows how much extra yield investors demand on US high-yield bonds over Treasuries. A reading of 4 means four percentage points. Rising spreads often signal growing concern about credit risk.</p></div>
+<div><h2>Compare the dates</h2><p>Find a peak in the blue line. Move the crosshair to the low in price nearby. Which happened first? Try the same check with a trough in spreads and a price high. Crypto trades on weekends when a fresh credit reading may be missing.</p></div>
+<div><h2>Test the timing</h2><p>A turning point looks obvious in hindsight. How late would you have recognized it? The <a href="credit-lab.html">separate statistical lab</a> tests confirmation delays on simulations or your own files. It has no access to these charts.</p></div>
+</article>
+<footer><span>TradingView · Quotes may be delayed or indicative. History varies by feed. ETF prices can diverge from their benchmarks.</span><a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2">Credit series notes ↗</a></footer>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const feeds = {
+  BTC:['COINBASE:BTCUSD','Bitcoin'],
+  ETH:['COINBASE:ETHUSD','Ether'],
+  SPY:['AMEX:SPY','S&P 500 ETF · SPY'],
+  ONEQ:['NASDAQ:ONEQ','Nasdaq Composite ETF · ONEQ']
+}
+let market = 'BTC', interval = 'D'
+function render(){
+  for(const button of document.querySelectorAll('[data-id]')){
+    button.setAttribute('aria-pressed',String([market,interval].includes(button.dataset.id)))
+  }
+  const [symbol,label] = feeds[market]
+  byId('units').textContent = label+' (USD)  /  High-yield spread (percentage points)'
+  const holder = document.createElement('div')
+  holder.className = 'tradingview-widget-container'
+  holder.innerHTML = '<div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"><span id="loading">Loading market comparison…</span></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank"><span class="blue-text">Track all markets on TradingView</span></a></div>'
+  byId('chart').replaceChildren(holder)
+  const script = document.createElement('script')
+  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'
+  script.async = true
+  script.textContent = JSON.stringify({
+    autosize:true,symbol,interval,timezone:'Etc/UTC',theme:'light',style:'1',
+    locale:'en',hide_volume:true,hide_top_toolbar:true,allow_symbol_change:false,
+    compareSymbols:[{symbol:'FRED:BAMLH0A0HYM2',position:'NewPane'}]
+  })
+  const loading = holder.querySelector('#loading')
+  function unavailable(){
+    loading.textContent = 'TradingView could not load. Check your connection or content blocker, then press Reset zoom to retry.'
+  }
+  script.onerror = unavailable
+  setTimeout(()=>{if(!holder.querySelector('iframe')) unavailable()},18000)
+  holder.append(script)
+}
+for(const button of document.querySelectorAll('[data-id]')){
+  button.onclick = () => {
+    if(button.getAttribute('aria-pressed')==='true') return
+    if(button.parentElement.id==='market') market=button.dataset.id
+    else interval=button.dataset.id
+    render()
+  }
+}
+byId('reset').onclick = render
+function expand(){
+  const full = byId('desk').classList.toggle('expanded')
+  byId('expand').textContent = full ? '↙ Return' : '⤢ Expand'
+}
+byId('expand').onclick = expand
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && byId('desk').classList.contains('expanded')) expand()
+})
+render()
+</script></body></html>
