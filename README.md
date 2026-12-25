@@ -43,3 +43,9 @@ The research question is whether reversals in unusually wide or narrow credit sp
 Two generated examples show shared and independent shocks. For local analysis supply a pair of ISO date and value CSVs. Use percentage points for spreads, positive closes for market data and just one series per file. Each CSV needs a header. Changing the price series also changes the intersection of available weekdays. Use smaller samples when exploring long histories on low-powered devices.
 
 The public demo distributes no historical market series. See [FRED series notes](https://fred.stlouisfed.org/series/BAMLH0A0HYM2) for source restrictions. No results are investment advice. The delay is a sensitivity parameter, not verified real-time publication data.
+
+### Market and timeframe selection
+
+Select Bitcoin, Ether, the S&P 500 or Nasdaq Composite. The examples use different artificial price paths against one common simulated spread. No prices are fetched. To compare historical observations locally, choose the daily credit CSV and select up to four daily price CSVs together using headers CBBTCUSD, CBETHUSD, SP500 and NASDAQCOM. A single generic price file uses the selected market label. A missing asset stays unavailable until imported.
+
+Weekly and monthly views take the final shared weekday close in each Monday-based week or calendar month and include the last partial period. The entire event study is recomputed. Defaults for daily, weekly and monthly respectively are 126/26/6 prior observations, a 10/4/2-bar confirmation window, 20/8/3 bars on each side for scoring, proximity bands of 5/2/1 bars and a 2/1/1-bar delay. Short monthly samples are exploratory. The original six-month lookback is approximately preserved. Changing timeframe resets the frequency-dependent controls.

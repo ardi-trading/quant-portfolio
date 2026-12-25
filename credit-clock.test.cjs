@@ -41,3 +41,19 @@ test('Do not include unfinished measurements or change past dates on revisions t
  assert.equal(study(a)[1].stats.n,1)
  assert.deepEqual(detect(a.slice(0,180)),detect(a).filter(e=>e.t<180))
 })
+
+test('Last common close per Monday week and month, including the last partial period',()=>{
+ const {aggregate}=context.module.exports
+ const r=['2024-12-30','2024-12-31','2025-01-02','2025-01-06'].map(d=>({d}))
+ assert.deepEqual([...aggregate(r,'Weekly')],[r[2],r[3]])
+ assert.deepEqual([...aggregate(r,'Monthly')],[r[1],r[3]])
+ assert.equal(aggregate(r,'Daily'),r)
+})
+test('Monthly scoring follows the shorter window',()=>{
+ const r=fixture()
+ const e=measure(r,6,1,1,3,3,1)
+ assert.equal(e.path.length,7)
+ assert.equal(e.offset,-3)
+ assert.equal(e.entry,'7')
+ assert.equal(e.near,false)
+})
