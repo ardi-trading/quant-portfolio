@@ -1,626 +1,122 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://s3.tradingview.com; frame-src https://*.tradingview-widget.com https://www.tradingview.com; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>The Credit Clock · Ardi Research</title>
 <style>
 *{box-sizing:border-box}
-:root{--paper:#f5f0e6;--ink:#202622;--red:#923822;--rule:#bdb8aa;--blue:#155e68}
-body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 Georgia,serif}
-main{width:93%;margin:auto;padding:24px 0 60px}
-nav,.row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px}
-nav{border-bottom:4px double;padding-bottom:12px}
-nav,a,button,label,select,summary,.label,th,small{font:600 12px/1.5 'Courier New',monospace;letter-spacing:.055em}
-nav,label,summary,.label,th{text-transform:uppercase}
-a{color:inherit}nav a{text-decoration:none}
-h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(52px,7.6vw,144px);line-height:.99;font-weight:400;letter-spacing:-.075em}
-em,.red,#error{color:var(--red)}.blue{color:var(--blue)}
-header,.spread,.notes{display:grid;grid-template-columns:1.9fr 1fr;gap:3vw}
-header{padding:30px 0 16px;align-items:center}
-header p{font-size:clamp(19px,1.55vw,28px);line-height:1.35;max-width:66ch}
-header aside{border-left:1px solid var(--rule);padding-left:2vw}
-h2{font-size:clamp(24px,2vw,38px);font-weight:400;letter-spacing:-.04em;line-height:1.15}
-h3{font-size:20px}article,aside,section{min-width:0}
-button,input,select{color:inherit;background:transparent;border:1px solid var(--rule);padding:8px;max-width:100%}
-button,summary,select{cursor:pointer}button:hover,button.active,button:focus-visible{background:var(--ink);color:white}
-button.active{border-color:var(--ink)}
-select{display:block;width:100%;padding:6px}summary{padding:12px 0}
-.toolbar,.files{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:16px 0}
-.toolbar label{flex:1 1 107px}.toolbar label:first-child{flex-grow:2}
-.strip{border-block:1px solid;padding:9px 0}#stamp{color:var(--red)}
-.spread,.notes{border-top:1px solid;padding:22px 0}
-.spread>aside{border-left:1px solid var(--rule);padding-left:2vw}
-svg{width:100%;height:auto;display:block;overflow:visible}
-svg text{font:14px monospace;fill:var(--ink)}
-#chart{cursor:crosshair}#chart circle:hover{stroke-width:4}
-#events{display:flex;flex-wrap:wrap;gap:4px;max-height:100px;overflow:auto}#events button{font:13px monospace}
-table{width:100%;border-collapse:collapse;font:14px/1.5 'Courier New',monospace;text-align:right}
-td,th{padding:9px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}
-td:first-child,th:first-child{text-align:left}
-td:first-child{font-family:Georgia,serif}
-.scroll{overflow:auto;max-height:400px}
-.big{font:normal clamp(40px,4vw,77px)/1 Georgia;letter-spacing:-.055em;color:var(--red);margin:16px 0}
-#reading{font-size:19px}
-caption{text-align:left;margin:6px 0}small{font-weight:400;letter-spacing:0}
-footer{border-top:4px double;padding-top:12px}
-@media(max-width:920px){header,.spread,.notes{display:block}header aside,.spread>aside{border:0;padding:16px 0}svg text{font-size:19px}nav{font-size:11px}section{margin-top:14px}}
-@media print{button,.files,.toolbar,summary{display:none}body{background:white}main{width:98%}.spread,.notes{break-inside:avoid}.scroll{max-height:none}}
-
-.pickers{display:flex;align-items:end;gap:24px;flex-wrap:wrap;margin:14px 0}
-.pickers label{flex:1 1 175px;max-width:300px}
-.pickers select{font:20px Georgia;padding:7px 10px;background:#fffaf0;border-color:var(--ink)}
-#units{flex:1 1 260px;margin:0;font-size:15px}
-.files input{display:block}
+body{margin:0;background:#f6f3eb;color:#202622;font:17px/1.5 Georgia,serif}
+main{width:94%;margin:0 auto 60px}
+nav,header,.tools,.key,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+nav,button,.key,footer{font:600 13px/1.4 'Courier New',monospace}
+nav{padding:16px 0;border-bottom:4px double;text-transform:uppercase;letter-spacing:.06em}
+a{color:#155e68;text-underline-offset:4px}
+nav a{text-decoration:none}
+header{padding:18px 0}
+h1,h2,p{margin:0;font-weight:400}
+h1{font-size:clamp(44px,4.8vw,98px);letter-spacing:-.064em;line-height:1}
+em{color:#953819}
+header p{max-width:48ch;font-style:italic}
+.tools{border-block:1px solid #a29f96;padding:10px 0}
+.tools div{display:flex;flex-wrap:wrap;gap:3px}
+button{color:inherit;background:transparent;border:1px solid transparent;padding:8px 12px;cursor:pointer}
+button:hover{border-color:currentColor}
+button[aria-pressed=true]{color:white;background:#1c3835}
+#period button[aria-pressed=true]{background:#923822}
+.key{padding:10px 0;font-weight:400}
+#units{color:#155e68;font-weight:bold}
+#chart{height:clamp(520px,70vh,1100px);background:white;border:1px solid #bab7ab;position:relative}
+.tradingview-widget-container{background:white;position:relative;height:100%;width:100%}
+.tradingview-widget-copyright{text-align:center;font:13px/30px sans-serif}
+#loading{position:absolute;inset:40% 5% auto;text-align:center}
+.expanded{position:fixed;inset:0;z-index:1;background:#f6f3eb;padding:8px;display:flex;flex-direction:column}
+.expanded #chart{flex:1;min-height:0}
+body:has(.expanded){overflow:hidden}
+article{display:grid;grid-template-columns:repeat(3,1fr);gap:4vw;margin:24px 0 36px}
+h2{font-size:26px;line-height:1.14;margin-bottom:10px}
+footer{border-top:1px solid;padding-top:16px}
+@media(max-width:850px){
+ article{grid-template-columns:1fr;gap:24px}header p{display:none}
+ button{padding:8px 6px;font-size:12px}nav,.key{font-size:11px}
+ .tools{gap:6px}.key{gap:3px}#chart{height:66svh;min-height:430px}
+}
 </style></head>
 <body><main>
-<nav><a href="./">← Ardi / Research</a><span>Cross-asset studies　·　No. 01</span></nav>
-<header><div><h1>The Credit <em>Clock</em></h1>
-<p>Do risk assets turn when credit spreads reverse, or has the market already moved?</p></div>
-<aside><div class="label red">The hypothesis</div>
-<p style="font-size:18px">When lenders demand unusually high compensation for risk, a retreat in that premium might coincide with a market low. Does the opposite hold for highs?</p>
-<small>This study isolates one question from a broader research program on how risk travels between markets.</small></aside></header>
-<div class="pickers">
-<label>Asset / market<select id="asset"><option value="BTC">Bitcoin · BTC</option><option value="ETH">Ether · ETH</option><option value="SP500">S&amp;P 500</option><option value="NASDAQ">Nasdaq Composite</option></select></label>
-<label>Timeframe<select id="frame"><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
-<p id="units"></p></div>
-<div class="row strip"><span id="stamp" class="label"></span><div><button id="demo">Synthetic pair</button> <button id="null">Independent prices</button> <button id="load">Use my CSVs</button></div></div>
-<details id="import"><summary>Run the study with daily observations</summary>
-<p>Load one daily credit CSV and up to four daily price CSVs with a header and two columns each. First column YYYY-MM-DD, second column a spread in percentage points (3.50 means 350 bp) or a positive closing price. Blank, NA and dot values are omitted. Use files you have permission to analyze. They stay in this tab.</p>
-<p>For multiple prices, use FRED headers CBBTCUSD, CBETHUSD, SP500 and NASDAQCOM. A single unrecognized price header is assigned to the selected market. Selecting a new batch replaces the previous one. These menus do not fetch live data.</p><div class="files"><label>Credit spread<input id="credit" type="file" accept=".csv"></label><label>Market prices<input multiple id="market" type="file" accept=".csv"></label><button id="run">Run local study</button></div>
-<p>Source reference　<a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2">FRED high-yield series and usage terms ↗</a>　 <a href="https://fred.stlouisfed.org/series/CBBTCUSD">BTC ↗</a>　 <a href="https://fred.stlouisfed.org/series/CBETHUSD">ETH ↗</a>　 <a href="https://fred.stlouisfed.org/series/SP500">S&amp;P 500 ↗</a>　 <a href="https://fred.stlouisfed.org/series/NASDAQCOM">Nasdaq ↗</a></p>
-</details>
-<div class="toolbar">
-<label>Question<select id="sign"><option value="1">Wide → bottom?</option><option value="-1">Tight → top?</option></select></label>
-<label>Lookback<select id="window"><option>126</option><option>252</option><option>63</option></select></label>
-<label>Tail (%)<select id="tail"><option>10</option><option>5</option><option>1</option><option>15</option></select></label>
-<label>Retreat (bp)<select id="move"><option>15</option><option>10</option><option>20</option><option>30</option></select></label>
-<label>Spacing<select id="cooldown"><option value="20">20 days</option><option value="1">No lockout</option></select></label>
-<label>Delay<select id="lag"><option>2</option><option>1</option><option>5</option><option>0</option></select></label>
-<label>Horizon<select id="h"><option>20</option><option>10</option><option>5</option><option>60</option></select></label>
-<button id="reset">Reset rules</button></div>
-<p id="error" role="alert"></p>
-<div id="results">
-<div class="spread"><article>
-<div class="row"><h2 id="plotTitle">Two markets, one timeline</h2><small id="range"></small></div>
-<div id="chart"></div>
-<small>Each circle marks a confirmed retreat. Select a point or a date to inspect the evidence. Both series have separate scales.</small>
-<div id="events"></div>
+<nav><a href="./">← Ardi / Research</a><a href="credit-lab.html">Offline lab ↗</a></nav>
+<header><h1>The Credit <em>Clock</em></h1><p>When lenders start asking for less risk premium, has the market already turned?</p></header>
+<section id="desk" aria-label="Market and credit comparison">
+<div class="tools">
+<div id="market" role="group" aria-label="Market">
+<button data-id="BTC">BTC</button><button data-id="ETH">ETH</button>
+<button data-id="SPY">S&amp;P 500 · SPY</button><button data-id="ONEQ">Nasdaq · ONEQ</button>
+</div>
+<div id="period" role="group" aria-label="Timeframe">
+<button data-id="D">Daily</button><button data-id="W">Weekly</button><button data-id="M">Monthly</button>
+</div>
+<div><button id="reset">↺ Reset zoom</button><button id="expand">⤢ Expand</button></div>
+</div>
+<div class="key"><span id="units" aria-live="polite"></span><span>Scroll or pinch to zoom · Drag to pan · Hover or hold to inspect</span></div>
+<div id="chart"><noscript>Enable JavaScript to load the TradingView comparison.</noscript></div>
+</section>
+<article>
+<div><h2>Read the two scales</h2><p>Each candle shows a dollar price. The blue line shows how much extra yield investors demand on US high-yield bonds over Treasuries. A reading of 4 means four percentage points. Rising spreads often signal growing concern about credit risk.</p></div>
+<div><h2>Compare the dates</h2><p>Find a peak in the blue line. Move the crosshair to the low in price nearby. Which happened first? Try the same check with a trough in spreads and a price high. Crypto trades on weekends when a fresh credit reading may be missing.</p></div>
+<div><h2>Test the timing</h2><p>A turning point looks obvious in hindsight. How late would you have recognized it? The <a href="credit-lab.html">separate statistical lab</a> tests confirmation delays on simulations or your own files. It has no access to these charts.</p></div>
 </article>
-<aside><div class="label red">01　/　Timing test</div><div class="big" id="count"></div><p id="reading"></p>
-<div class="scroll" id="base"></div><small id="sampleNote"></small></aside></div>
-<div class="spread" id="closeup">
-<article><div class="row"><h2><span id="pathTitle"></span></h2><small>0 = confirmation</small></div><div id="paths"></div><small>Thin lines show individual price paths rebased to zero at confirmation. The heavy blue line is the pointwise median. Rust highlights the selected event. The shaded band marks <span id="bandLabel"></span>.</small></article>
-<aside><div class="label red">02　/　Selected episode</div><p id="episode"></p><div id="detail"></div></aside></div>
-<div class="notes"><section><h2>Does the conclusion survive a small change?</h2><div class="scroll" id="robust"></div><small>One setting changes per row. The confirmation dates can change too. Do not pick a rule by its best historical result.</small></section>
-<aside><div class="label red">03　/　A tougher comparison</div><p id="coverage"></p><p id="control"></p><p>All eligible periods include the event dates. Overlapping windows and common shocks mean these comparisons cannot establish independent evidence of a trading edge.</p></aside></div>
-<details><summary>Full event ledger</summary><div id="ledger" class="scroll"></div></details>
-<div class="row"><button id="save">Export study JSON</button><small>Exports include dated observations. Respect the source terms and keep restricted results private.</small></div></div>
-<div class="notes"><article><div class="label red">Research note　 /　 Interpretation</div><h2>When the rally is already underway</h2><p>A high-yield spread measures the extra yield on lower-rated corporate bonds relative to a Treasury benchmark, adjusted for embedded options. It can widen when lenders demand more compensation for default or liquidity risk. A retreat can accompany renewed demand for risky assets. A shared shock can move both markets at once.</p>
-<p>In a separate historical check across Bitcoin, Ether, the S&amp;P 500 and the Nasdaq Composite, a market rebound sometimes began before the credit reversal was observable. For Bitcoin, a small change in the confirmation rule even changed the sign of the median subsequent return. I would use that observation to ask which market moved first before attributing the move to credit.</p>
-<p>One way to challenge the idea is to switch to independent prices above. Coincidences survive even when the two synthetic series share no shock. Compare the event rate with all eligible dates, then check the subset that was already trending into the event.</p></article>
-<aside><h2>What would change the conclusion?</h2><p>Freeze the rule, record when each spread was actually available and collect new episodes across multiple credit cycles. The strongest evidence would be repeated reversals that happen <em>after</em> confirmation and beat comparable dates with the same preceding price trend.</p>
-<p>The historical check uses the three-year window available through FRED in December 2026. No historical files or index observations are distributed here. The interactive figures use generated examples until you load your own data.</p></aside></div>
-<div class="notes"><article><h2>How to read this experiment</h2>
-<p><b>01　Define unusual before looking forward.</b> Compare the spread with the preceding lookback window, excluding today. With the default rule, a reading strictly above the 13th highest or below the 13th lowest of 126 qualifies. A basis point is 0.01 percentage points.</p>
-<p><b>02　Wait for a turn.</b> Follow the most extreme reading. A retreat of at least the selected distance within the confirmation window shown above confirms the event. A fresh extreme restarts the ten-session clock. After confirmation, spacing applies across both directions. It can suppress a larger episode nearby.</p>
-<p><b>03　Keep three questions separate.</b> Proximity checks whether the lowest or highest close in a centered window falls within the selected proximity band of confirmation. A reversal requires the previous and next half-window returns to change sign in the expected direction. The reverse count starts at unique price extremes versus the same number of closes on either side of each price date. Only pivots with a full proximity band enter that count. These labels require hindsight. Forward returns begin after the selected delay and run for the selected horizon.</p>
-</article><aside><h2>Boundaries</h2><p>Only matching weekday dates are used. No interpolation, holiday repair or weekend prices. Weekly and monthly observations use the final shared weekday in each calendar period, including an incomplete last period. Weeks begin on Monday. Missing periods are skipped. Horizons count observed periods. Changing the market can change the calendar.</p><p>Different closing times, publication delays and later revisions matter. The delay is an assumption. This is a retrospective event study using latest observations, without point-in-time vintages, trading costs or executable quotes.</p><p>Synthetic assets are illustrative paths starting at 100 with different volatility and exposure to the same simulated credit shock. They are not calibrated to historical markets. Independent prices remove that link. Neither is historical market evidence.</p></aside></div>
-<footer class="row"><small>Ardi Trading　 /　 Research notebook　 •　 Educational analysis</small><a href="./">Return to portfolio ↑</a></footer>
+<footer><span>TradingView · Quotes may be delayed or indicative. History varies by feed. ETF prices can diverge from their benchmarks.</span><a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2">Credit series notes ↗</a></footer>
+</main>
 <script>
-// One observation per shared weekday. Values are spread percentage points and prices.
-function series(text, price = false) {
-    const values = new Map(),
-        lines = text.trim().split(/\r?\n/)
-    if (lines.length > 30000 || text.length > 2000000) throw Error('Use fewer than 30,000 daily rows and at most 2 MB.')
-    const clean = s => s.trim().replace(/^"(.*)"$/, '$1')
-    if (lines.shift().split(',').length !== 2) throw Error('Expected a header and exactly two columns.')
-    for (const [i, line] of lines.entries()) {
-        const parts = line.split(',').map(clean),
-            [day, v] = parts
-        const date = new Date(day + 'T00:00:00Z')
-        if (parts.length !== 2 || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== day) throw Error('Invalid date or columns at row ' + (i + 2))
-        if (values.has(day)) throw Error('Duplicate date ' + day)
-        if (!v || v === '.' || v === 'NA') {
-            values.set(day, null);
-            continue
-        }
-        if (!/^-?\d+(\.\d+)?$/.test(v) || !Number.isFinite(+v) || (price && +v <= 0)) throw Error('Check value at ' + day)
-        values.set(day, +v)
-    }
-    return values
+const byId = id => document.getElementById(id)
+const feeds = {
+  BTC:['COINBASE:BTCUSD','Bitcoin'],
+  ETH:['COINBASE:ETHUSD','Ether'],
+  SPY:['AMEX:SPY','S&P 500 ETF · SPY'],
+  ONEQ:['NASDAQ:ONEQ','Nasdaq Composite ETF · ONEQ']
 }
-
-function align(a, b) {
-    return [...a.keys()].sort().filter(d => a.get(d) != null && b.get(d) != null && ![0, 6].includes(new Date(d).getUTCDay())).map(d => ({
-        d,
-        x: a.get(d),
-        p: b.get(d)
-    }))
+let market = 'BTC', interval = 'D'
+function render(){
+  for(const button of document.querySelectorAll('[data-id]')){
+    button.setAttribute('aria-pressed',String([market,interval].includes(button.dataset.id)))
+  }
+  const [symbol,label] = feeds[market]
+  byId('units').textContent = label+' (USD)  /  High-yield spread (percentage points)'
+  const holder = document.createElement('div')
+  holder.className = 'tradingview-widget-container'
+  holder.innerHTML = '<div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"><span id="loading">Loading market comparison…</span></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" rel="noopener nofollow" target="_blank"><span class="blue-text">Track all markets on TradingView</span></a></div>'
+  byId('chart').replaceChildren(holder)
+  const script = document.createElement('script')
+  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'
+  script.async = true
+  script.textContent = JSON.stringify({
+    autosize:true,symbol,interval,timezone:'Etc/UTC',theme:'light',style:'1',
+    locale:'en',hide_volume:true,hide_top_toolbar:true,allow_symbol_change:false,
+    compareSymbols:[{symbol:'FRED:BAMLH0A0HYM2',position:'NewPane'}]
+  })
+  const loading = holder.querySelector('#loading')
+  function unavailable(){
+    loading.textContent = 'TradingView could not load. Check your connection or content blocker, then press Reset zoom to retry.'
+  }
+  script.onerror = unavailable
+  setTimeout(()=>{if(!holder.querySelector('iframe')) unavailable()},18000)
+  holder.append(script)
 }
-
-function aggregate(daily, frame) {
-    if (frame === 'Daily') return daily
-    const buckets = new Map()
-    for (const row of daily) {
-        // Days since Monday 1970-01-05. Avoid week-number resets in January.
-        const key = frame === 'Weekly' ? Math.floor((Date.parse(row.d) / 86400000 - 4) / 7) : row.d.slice(0, 7)
-        buckets.set(key, row)
-    }
-    return [...buckets.values()]
+for(const button of document.querySelectorAll('[data-id]')){
+  button.onclick = () => {
+    if(button.getAttribute('aria-pressed')==='true') return
+    if(button.parentElement.id==='market') market=button.dataset.id
+    else interval=button.dataset.id
+    render()
+  }
 }
-
-function detect(rows, {
-    window = 126,
-    tail = 10,
-    move = 15,
-    cooldown = 20,
-    expiry = 10
-} = {}) {
-    let lock = -1,
-        armed = null
-    const out = []
-    for (let i = window; i < rows.length; i++) {
-        if (i < lock) continue
-        const x = rows[i].x
-        if (armed && i - armed.peak > expiry) armed = null
-        if (armed) {
-            const {
-                sign,
-                peak
-            } = armed
-            if (sign * (x - rows[peak].x) > 0) armed.peak = i
-            else if (sign * (rows[peak].x - x) * 100 >= move - 1e-9) {
-                out.push({
-                    ...armed,
-                    t: i
-                })
-                armed = null;
-                lock = i + cooldown;
-                continue
-            }
-        }
-        if (!armed) {
-            const prior = rows.slice(i - window, i).map(r => r.x).sort((a, b) => a - b)
-            const n = Math.ceil(window * tail / 100)
-            const sign = x > prior[window - n] ? 1 : x < prior[n - 1] ? -1 : 0
-            if (sign) armed = {
-                sign,
-                peak: i,
-                start: i
-            }
-        }
-    }
-    return out
+byId('reset').onclick = render
+function expand(){
+  const full = byId('desk').classList.toggle('expanded')
+  byId('expand').textContent = full ? '↙ Return' : '⤢ Expand'
 }
-
-function measure(rows, t, sign, lag = 2, h = 20, radius = 20, band = 5) {
-    const entry = t + lag
-    if (t < radius || t + radius >= rows.length || entry + h >= rows.length) return null
-    const price = i => rows[i].p
-    const change = (a, b) => 100 * (price(b) / price(a) - 1)
-    let pivot = t
-    for (let j = t - radius; j <= t + radius; j++)
-        if (sign * (price(j) - price(pivot)) < 0) pivot = j
-    const pre = change(t - radius, t),
-        post = change(t, t + radius)
-    return {
-        pre,
-        post,
-        near: Math.abs(pivot - t) <= band,
-        offset: pivot - t,
-        turn: sign * pre < 0 && sign * post > 0,
-        drift: change(t, entry),
-        forward: change(entry, entry + h),
-        entry: rows[entry].d,
-        path: Array.from({
-            length: radius * 2 + 1
-        }, (_, i) => change(t, t + i - radius))
-    }
-}
-
-function median(values) {
-    if (!values.length) return null
-    const a = values.slice().sort((x, y) => x - y)
-    return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2
-}
-
-function summarize(events, sign) {
-    const n = events.length
-    return {
-        n,
-        near: events.filter(e => e.near).length,
-        turn: events.filter(e => e.turn).length,
-        hits: events.filter(e => sign * e.forward > 0).length,
-        med: median(events.map(e => e.forward)),
-        offset: median(events.map(e => e.offset)),
-        prior: events.filter(e => e.offset < 0).length,
-        avg: n ? events.reduce((s, e) => s + e.forward, 0) / n : null
-    }
-}
-
-function study(rows, options = {}) {
-    const settings = {
-        window: 126,
-        tail: 10,
-        move: 15,
-        cooldown: 20,
-        lag: 2,
-        h: 20,
-        radius: 20,
-        band: 5,
-        ...options
-    }
-    const {
-        window,
-        lag,
-        h,
-        radius,
-        band
-    } = settings
-    const signals = detect(rows, settings)
-    const end = rows.length - Math.max(radius, lag + h)
-    const result = {}
-    for (const sign of [1, -1]) {
-        const events = signals.filter(e => e.sign === sign && e.t < end).map(e => ({
-            ...e,
-            ...measure(rows, e.t, sign, lag, h, radius, band),
-            date: rows[e.t].d
-        }))
-        const all = []
-        for (let t = window; t < end; t++) all.push(measure(rows, t, sign, lag, h, radius, band))
-        const past = events.filter(e => e.pre * sign < 0)
-        const comparable = all.filter(e => e.pre * sign < 0)
-        // Reverse the question: define pivots around the price date, independent of credit.
-        const pivots = []
-        for (let u = window + band; u < end - band; u++) {
-            if (rows.slice(u - radius, u + radius + 1).every((r, j) => j === radius || sign * (r.p - rows[u].p) > 0)) pivots.push(u)
-        }
-        const caught = pivots.filter(u => events.some(e => Math.abs(e.t - u) <= band))
-        result[sign] = {
-            coverage: {
-                caught: caught.length,
-                total: pivots.length
-            },
-            events,
-            stats: summarize(events, sign),
-            base: summarize(all, sign),
-            pending: signals.filter(e => e.sign === sign && e.t >= end).length,
-            conditional: summarize(past, sign),
-            control: summarize(comparable, sign)
-        }
-    }
-    return result
-}
-if (typeof module !== 'undefined') module.exports = {
-    series,
-    align,
-    aggregate,
-    detect,
-    measure,
-    median,
-    summarize,
-    study
-}
-const $ = id => document.getElementById(id)
-const controls = ['sign', 'window', 'tail', 'move', 'cooldown', 'lag', 'h']
-let rows = [],
-    source = '',
-    events = [],
-    selected = 0,
-    report
-const markets = {
-    BTC: 'Bitcoin',
-    ETH: 'Ether',
-    SP500: 'S&P 500',
-    NASDAQ: 'Nasdaq Composite'
-}
-const codes = {
-    CBBTCUSD: 'BTC',
-    CBETHUSD: 'ETH',
-    SP500: 'SP500',
-    NASDAQCOM: 'NASDAQ',
-    BTC: 'BTC',
-    ETH: 'ETH',
-    NASDAQ: 'NASDAQ'
-}
-const frames = {
-    Daily: {
-        unit: 'sessions',
-        radius: 20,
-        band: 5,
-        expiry: 10,
-        window: [126, 252, 63],
-        cooldown: [20, 1],
-        lag: [2, 1, 5, 0],
-        h: [20, 10, 5, 60]
-    },
-    Weekly: {
-        unit: 'weeks',
-        radius: 8,
-        band: 2,
-        expiry: 4,
-        window: [26, 52, 13],
-        cooldown: [4, 1],
-        lag: [1, 2, 0],
-        h: [4, 8, 12, 1]
-    },
-    Monthly: {
-        unit: 'months',
-        radius: 3,
-        band: 1,
-        expiry: 2,
-        window: [6, 12, 24],
-        cooldown: [3, 1],
-        lag: [1, 2, 0],
-        h: [3, 1, 6]
-    }
-}
-let mode = 'shared',
-    local = new Map(),
-    asset = 'BTC',
-    frame = 'Daily',
-    f = frames.Daily
-
-function setFrame() {
-    frame = $('frame').value;
-    f = frames[frame]
-    for (const key of ['window', 'cooldown', 'lag', 'h']) {
-        $(key).replaceChildren(...f[key].map(n => new Option(key === 'cooldown' && n === 1 ? 'No lockout' : String(n), n)))
-    }
-    $('units').textContent = 'Counted in ' + f.unit + '. Confirm within ' + f.expiry + ' bars. Look for the price pivot within ±' + f.band + ' of confirmation, using ±' + f.radius + ' bars.' + (frame === 'Daily' ? '' : ' Last shared close per period.')
-    $('pathTitle').textContent = f.radius + ' ' + f.unit + ' either side'
-    $('bandLabel').textContent = '±' + f.band + ' bars'
-}
-
-function synthetic(linked, asset) {
-    const [noiseScale, beta, start] = {
-        BTC: [.035, .032, 0],
-        ETH: [.055, .038, 913],
-        SP500: [.016, .012, 523],
-        NASDAQ: [.022, .017, 740]
-    } [asset]
-    let separate = 1234 + start
-    let seed = 531
-    const rnd = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296 - .5)
-    const out = []
-    let x = 4,
-        p = 100
-    for (let i = 0; i < 1600; i++) {
-        const day = new Date(Date.UTC(2018, 0, 1 + i))
-        if (!day.getUTCDay() || day.getUTCDay() === 6) continue
-        const shock = rnd(),
-            noise = rnd()
-        x += .05 * (4 - x) + .44 * shock
-        const residual = start === 0 ? noise : ((separate = Math.imul(1664525, separate) + 1013904223 >>> 0) / 4294967296 - .5)
-        p *= 1 + .0003 + noiseScale * residual - (linked ? beta * shock : 0)
-        out.push({
-            d: day.toISOString().slice(0, 10),
-            x,
-            p
-        })
-    }
-    return out
-}
-const pct = x => x == null ? '—' : x.toFixed(2) + '%'
-const rate = (k, n) => n ? Math.round(100 * k / n) + '%' : '—'
-const tab = (head, body) => '<table><thead><tr>' + head.map(k => '<th>' + k + '</th>').join('') + '</tr></thead><tbody>' + body.map(row => '<tr>' + row.map(k => '<td>' + k + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
-const line = (values, X, Y, color, width = 1, opacity = 1) => '<polyline fill="none" stroke="' + color + '" stroke-width="' + width + '" opacity="' + opacity + '" points="' + values.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/>'
-const text = (x, y, t) => '<text x="' + x + '" y="' + y + '">' + t + '</text>'
-const svg = (height, body) => '<svg role="img" aria-label="Event study chart" viewBox="0 0 840 ' + height + '">' + body + '</svg>'
-const rust = '#923822',
-    teal = '#155e68'
-
-function chart() {
-    const X = i => 18 + i * 730 / (rows.length - 1)
-    let html = ''
-    for (const [j, key] of ['x', 'p'].entries()) {
-        const v = rows.map(r => r[key]),
-            lo = Math.min(...v),
-            hi = Math.max(...v),
-            y = 40 + j * 170
-        const Y = n => y + 120 * (hi - n) / (hi - lo || 1)
-        html += text(18, y - 14, j ? markets[asset].toUpperCase() + ' / ' + (mode === 'local' ? 'CLOSE' : 'SIMULATED INDEX') : 'CREDIT  /  SPREAD %')
-        for (const tick of [hi, (hi + lo) / 2, lo]) html += '<path stroke="#d5cdbf" d="M18 ' + Y(tick) + 'H750"/>' + text(758, Y(tick) + 4, tick.toFixed(2))
-        html += line(v, X, Y, j ? teal : rust, 1.7)
-        for (const [i, e] of events.entries()) {
-            const a = X(e.t),
-                b = Y(v[e.t])
-            html += '<circle data-index="' + i + '" cursor="pointer" cx="' + a + '" cy="' + b + '" r="' + (i === selected ? 7 : 4) + '" fill="' + (i === selected ? '#191e1f' : '#fff7e9') + '" stroke="#232923" stroke-width="2"><title>' + e.date + '</title></circle>'
-        }
-    }
-    if (events.length) html += '<path pointer-events="none" stroke="#151b1b" stroke-dasharray="3 4" d="M' + X(events[selected].t) + ' 33V338"/>'
-    for (let i = 0; i < 5; i++) html += text(15 + 171 * i, 356, rows[Math.floor(i * (rows.length - 1) / 4)].d.slice(0, 7))
-    $('chart').innerHTML = svg(366, html)
-    $('events').innerHTML = events.map((e, i) => '<button data-index="' + i + '" class="' + (i === selected ? 'active' : '') + '">' + e.date + '</button>').join('')
-    $('closeup').hidden = !events.length
-    $('closeup').style.display = events.length ? '' : 'none'
-    if (!events.length) return
-    const e = events[selected],
-        v = events.flatMap(a => a.path),
-        lo = Math.min(...v),
-        hi = Math.max(...v)
-    const X2 = i => 24 + 360 * i / f.radius,
-        Y = n => 28 + 212 * (hi - n) / (hi - lo || 1)
-    const med = e.path.map((_, i) => median(events.map(a => a.path[i])))
-    let paths = '<rect x="' + X2(f.radius - f.band) + '" y="12" width="' + 720 * f.band / f.radius + '" height="240" fill="#e6dece"/><path stroke="#a8a293" d="M384 12V252 M24 ' + Y(0) + 'H748"/>'
-    for (const a of events) paths += line(a.path, X2, Y, '#878679', 1, .5)
-    paths += line(med, X2, Y, teal, 4) + line(e.path, X2, Y, rust, 2.5)
-    for (const i of [0, Math.floor(f.radius / 2), f.radius, f.radius + Math.ceil(f.radius / 2), 2 * f.radius]) paths += text(X2(i) - 6, 273, i - f.radius)
-    for (const n of [hi, lo]) paths += text(752, Y(n), pct(n))
-    $('paths').innerHTML = svg(286, paths)
-    $('episode').textContent = 'The market ' + (e.sign === 1 ? 'low' : 'high') + ' fell ' + (e.offset === 0 ? 'on the confirmation date.' : Math.abs(e.offset) + ' bars ' + (e.offset < 0 ? 'before' : 'after') + ' confirmation.')
-    $('detail').innerHTML = tab(['Event clock', 'Observation'], [
-        ['Spread extreme', rows[e.peak].d],
-        ['Retreat confirmed', e.date],
-        ['Delayed reference', e.entry],
-        ['Prior ' + f.radius + ' bars', pct(e.pre)],
-        ['Next ' + f.radius + ' bars', pct(e.post)],
-        ['Move during delay', pct(e.drift)],
-        ['Delayed return', pct(e.forward)]
-    ])
-}
-
-function run() {
-    $('results').hidden = true
-    $('error').textContent = ''
-    asset = $('asset').value
-    const daily = mode === 'local' ? local.get(asset) : synthetic(mode === 'shared', asset)
-    source = mode === 'local' ? 'Local CSV study' : mode === 'shared' ? 'Synthetic / shared shocks' : 'Synthetic / independent prices'
-    $('stamp').textContent = source + ' · ' + markets[asset] + ' · ' + frame
-    $('plotTitle').textContent = markets[asset] + ' and credit · ' + frame
-    if (!daily) {
-        $('error').textContent = 'No price CSV loaded for ' + markets[asset] + '. Load a new batch or choose ' + [...local.keys()].map(x => markets[x]).join(', ') + '.'
-        return
-    }
-    rows = aggregate(daily, frame)
-    const options = Object.fromEntries(controls.map(k => [k, +$(k).value]))
-    Object.assign(options, {
-        radius: f.radius,
-        band: f.band,
-        expiry: f.expiry
-    })
-    if (rows.length < options.window + Math.max(f.radius, options.lag + options.h) + 2) {
-        $('error').textContent = 'Too few shared dates for the selected settings. Use a longer sample or shorter windows.'
-        return
-    }
-    const {
-        sign
-    } = options
-    const selectedStudy = study(rows, options)[sign]
-    events = selectedStudy.events
-    selected = 0
-    const {
-        stats: s,
-        base: b,
-        conditional: c,
-        control: k,
-        pending
-    } = selectedStudy
-    const word = sign === 1 ? 'low' : 'high',
-        direction = sign === 1 ? 'up' : 'down'
-    $('range').textContent = rows[0].d + ' — ' + rows.at(-1).d + ' · ' + rows.length + ' ' + f.unit
-    $('count').textContent = s.near + ' of ' + s.n
-    $('reading').textContent = s.n ? 'Confirmations within ±' + f.band + ' bars of a local ' + word + '. In ' + s.prior + ' of the ' + s.n + ' episodes, the ' + word + ' had already happened.' : 'No complete episodes. Try a longer history.'
-    $('base').innerHTML = tab(['Measure', 'Events', 'All bars'], [
-        ['Near ' + word, rate(s.near, s.n), rate(b.near, b.n)],
-        ['Trend reversed', rate(s.turn, s.n), rate(b.turn, b.n)],
-        ['Price ' + direction, rate(s.hits, s.n), rate(b.hits, b.n)],
-        ['Median return', pct(s.med), pct(b.med)],
-        ['Sample size', s.n, b.n]
-    ])
-    $('sampleNote').textContent = pending + ' incomplete events omitted. ' + (s.n < 15 ? 'Small sample. ' : '') + 'Timing labels use future data. Returns start ' + options.lag + ' bars later.'
-    const {
-        caught,
-        total
-    } = selectedStudy.coverage
-    $('coverage').textContent = 'Starting from prices instead, ' + caught + ' of ' + total + ' independently defined local ' + word + 's had a matching credit confirmation within ±' + f.band + ' bars.'
-    $('control').textContent = 'Consider only dates after a ' + (sign === 1 ? 'fall' : 'rise') + ' over the preceding ' + f.radius + ' bars. ' + c.turn + ' of ' + c.n + ' events reversed, versus ' + rate(k.turn, k.n) + ' of ' + k.n + ' comparable dates. The delayed median returns were ' + pct(c.med) + ' and ' + pct(k.med) + '.'
-    $('ledger').innerHTML = tab(['Confirmed', 'Low/high offset', 'Prior ' + f.radius, 'Next ' + f.radius, 'After delay', 'Turn'], events.map(e => [e.date, e.offset, pct(e.pre), pct(e.post), pct(e.forward), e.turn ? 'Yes' : 'No']))
-    const checks = [
-        ['Selected', {}],
-        ['5% tail', {
-            tail: 5
-        }],
-        ['15% tail', {
-            tail: 15
-        }],
-        ['10 bp', {
-            move: 10
-        }],
-        ['20 bp', {
-            move: 20
-        }],
-        ['No lockout', {
-            cooldown: 1
-        }],
-        ['Five-bar lag', {
-            lag: 5
-        }]
-    ]
-    const grid = checks.map(([label, k]) => {
-        const x = Object.keys(k).length ? study(rows, {
-            ...options,
-            ...k
-        })[sign].stats : s
-        return [label, x.n, rate(x.near, x.n), rate(x.turn, x.n), pct(x.med)]
-    })
-    $('robust').innerHTML = tab(['Rule', 'N', 'Near', 'Turn', 'Median'], grid)
-    report = {
-        source,
-        asset,
-        frame,
-        options,
-        range: $('range').textContent,
-        selectedStudy,
-        grid
-    }
-    $('results').hidden = false
-    chart()
-}
-
-function demo(linked) {
-    mode = linked ? 'shared' : 'independent';
-    local.clear()
-    source = linked ? 'Synthetic example / shared shocks' : 'Synthetic example / independent prices'
-    $('credit').value = $('market').value = ''
-    run()
-}
-setFrame()
-$('asset').onchange = run
-$('frame').onchange = () => {
-    setFrame();
-    run()
-}
-$('demo').onclick = () => demo(true)
-$('null').onclick = () => demo(false)
-$('load').onclick = () => {
-    $('import').open = true;
-    $('credit').focus()
-}
-$('reset').onclick = () => {
-    controls.forEach(k => $(k).selectedIndex = 0);
-    run()
-}
-controls.forEach(k => $(k).onchange = run)
-$('run').onclick = async () => {
-    try {
-        const credit = $('credit').files[0],
-            files = [...$('market').files]
-        const target = $('asset').value
-        if (!credit || files.length < 1 || files.length > 4 || [credit, ...files].some(file => file.size > 2000000)) throw Error('Choose a spread CSV and 1–4 market files, each under 2 MB.')
-        const a = series(await credit.text()),
-            batch = new Map()
-        for (const file of files) {
-            const body = await file.text()
-            const header = body.split(/\r?\n/, 1)[0].split(',')[1]?.replaceAll('"', '').trim().toUpperCase()
-            const key = Object.hasOwn(codes, header) ? codes[header] : files.length === 1 ? target : null
-            if (!key || batch.has(key)) throw Error('Check market headers. Use one recognized column per asset.')
-            batch.set(key, align(a, series(body, true)))
-        }
-        local = batch;
-        mode = 'local'
-        $('asset').value = batch.has(target) ? target : batch.keys().next().value
-        run()
-    } catch (e) {
-        $('results').hidden = true;
-        $('error').textContent = e.message
-    }
-}
-document.addEventListener('click', e => {
-    const index = e.target.closest('[data-index]')?.dataset.index
-    if (index != null) {
-        selected = +index;
-        chart()
-    }
+byId('expand').onclick = expand
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && byId('desk').classList.contains('expanded')) expand()
 })
-$('save').onclick = () => {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {
-        type: 'application/json'
-    }))
-    link.download = 'credit-clock-' + asset + '-' + frame + '.json';
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-}
-demo(true)
-</script></main></body></html>
+render()
+</script></body></html>

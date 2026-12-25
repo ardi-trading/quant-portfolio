@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict')
-const script=require('fs').readFileSync(__dirname+'/docs/credit-clock.html','utf8').split('<script>')[1].split('const $ =')[0]
+const script=require('fs').readFileSync(__dirname+'/docs/credit-lab.html','utf8').split('<script>')[1].split('const $ =')[0]
 const context={module:{}}
 require('vm').runInNewContext(script,context)
 const {series,align,detect,measure,study,median}=context.module.exports

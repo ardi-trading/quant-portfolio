@@ -36,7 +36,11 @@ Run both test suites using Node.js 24 with `node --test desk.test.cjs fillcheck.
 
 ## The Credit Clock · cross-asset research
 
-[Open the interactive study](https://ardi-trading.github.io/quant-portfolio/credit-clock.html). The standalone HTML runs offline, with no external scripts or market feeds. Five additional tests run with `node --test credit-clock.test.cjs`. This is one focused experiment within a broader research program.
+[Open the interactive study](https://ardi-trading.github.io/quant-portfolio/credit-clock.html). The market view loads the official [TradingView Advanced Chart](https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/) online. Coinbase BTC/USD and ETH/USD or SPY and ONEQ fund prices share a time axis with FRED BAMLH0A0HYM2 in its own pane. The funds track the S&P 500 and Nasdaq Composite respectively. Fees, distributions and tracking differences affect comparisons. TradingView controls history, quote delays and availability. This page includes third-party code and has no file inputs.
+
+### Separate [offline lab](https://ardi-trading.github.io/quant-portfolio/credit-lab.html)
+
+This standalone HTML runs offline with no external scripts or feeds. It cannot read the chart widget. Five additional tests run with `node --test credit-clock.test.cjs`. This is one focused experiment within a broader research program.
 
 The research question is whether reversals in unusually wide or narrow credit spreads line up with asset-price turning points. The tool separates hindsight labels, availability assumptions and delayed price returns. The event detector only sees the credit observations through the confirmation date. It never consults future market returns. A separate scoring step evaluates those outcomes. The centered window necessarily uses future observations.
 
