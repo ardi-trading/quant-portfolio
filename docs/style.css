@@ -50,3 +50,7 @@ main p{max-width:85ch}
 .studies{padding:18px 0;border-block:1px solid #3b505b;color:#b7c9d6}
 .hero{padding:20px 0}.hero svg{max-height:255px}
 @media(max-width:720px){.catalog a{grid-template-columns:26px auto 28px}.catalog a span{grid-row:2;grid-column:2/-1}.catalog i{grid-column:3;grid-row:1}}
+
+.research{color:#212423;background:#f5f0e6;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:22px 3%;font:14px monospace;border-left:7px solid #b65137}
+.research strong{color:#913a26;font:italic 36px Georgia;letter-spacing:-.05em}
+.research:hover{background:#fffaf0;text-decoration:none}

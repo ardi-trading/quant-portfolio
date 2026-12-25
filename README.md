@@ -34,3 +34,12 @@ Each tool is a standalone HTML file with browser-side calculations, CSV input an
 
 Run both test suites using Node.js 24 with `node --test desk.test.cjs fillcheck.test.cjs`. Twelve checks passed locally covering sizing, short positions, event duration, duplicates, transfer pairs, competing fills, decimal precision, CSV mapping, gap stops and candle ambiguity.
 
+## The Credit Clock · cross-asset research
+
+[Open the interactive study](https://ardi-trading.github.io/quant-portfolio/credit-clock.html). The standalone HTML runs offline, with no external scripts or market feeds. Five additional tests run with `node --test credit-clock.test.cjs`. This is one focused experiment within a broader research program.
+
+The research question is whether reversals in unusually wide or narrow credit spreads line up with asset-price turning points. The tool separates hindsight labels, availability assumptions and delayed price returns. The event detector only sees the credit observations through the confirmation date. It never consults future market returns. A separate scoring step evaluates those outcomes. The centered window necessarily uses future observations.
+
+Two generated examples show shared and independent shocks. For local analysis supply a pair of ISO date and value CSVs. Use percentage points for spreads, positive closes for market data and just one series per file. Each CSV needs a header. Changing the price series also changes the intersection of available weekdays. Use smaller samples when exploring long histories on low-powered devices.
+
+The public demo distributes no historical market series. See [FRED series notes](https://fred.stlouisfed.org/series/BAMLH0A0HYM2) for source restrictions. No results are investment advice. The delay is a sensitivity parameter, not verified real-time publication data.
